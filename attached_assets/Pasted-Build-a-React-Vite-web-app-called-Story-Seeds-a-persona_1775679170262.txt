@@ -1,0 +1,82 @@
+Build a React (Vite) web app called "Story Seeds" — a personalized bedtime story 
+generator where stories are narrated in a family member's cloned voice.
+
+## Theme
+- Dark night-sky background (#0a0a1a)
+- Soft purple/indigo accents, warm golden highlights
+- Google Font "Lora" for headings, "Inter" for body text
+- Mobile-first, max-width 480px centered
+- Subtle CSS star particles in background
+
+## App has 2 screens. Build both with navigation between them.
+
+---
+
+## Screen 1 — Family Setup ("Meet the Storytellers")
+
+Show this screen only on first visit (store completion in localStorage).
+
+Title: "🌙 Who's telling the story tonight?"
+Subtitle: "Record a few seconds of each voice — we'll take care of the rest"
+
+Three voice cards stacked vertically:
+- Card 1: 🤱 "Mom"
+- Card 2: 👨 "Dad"  
+- Card 3: Custom — editable label field (placeholder: "Grandma / Uncle / Sister...")
+
+Each card has:
+- The label + emoji
+- A "Record Voice" button (mic icon)
+- Recording state: idle → recording (red pulsing dot + timer counting up) → 
+  recorded (green checkmark + "Re-record" option)
+- Recording duration: minimum 30 seconds, show a gentle nudge 
+  "Keep going... (15s more)" if they stop early
+- Use browser MediaRecorder API to capture audio
+- Store the audio blob in React state (no upload yet — just capture)
+
+A "Save & Continue" button at bottom:
+- Only activates when all 3 voices are recorded (minimum 30s each)
+- Greyed out otherwise with label "Record all 3 voices to continue"
+
+---
+
+## Screen 2 — Story Generator ("Tonight's Story")
+
+Title: "✨ Story Seeds"
+Subtitle: "A bedtime story, just for them"
+
+Input fields:
+1. "Child's name" (text, placeholder: "Emma")
+2. "Their favourite toy or character" (text, placeholder: "Gerald the elephant")
+3. "One thing that happened today" (text, placeholder: "She lost her shoe in the garden")
+
+Storyteller picker — 3 cards in a row (same names from setup):
+- Shows Mom / Dad / [custom label]
+- Selected card gets golden border glow
+- Tapping switches narrator
+
+Mood selector — horizontal pill tabs:
+- 😄 Funny  |  🌙 Calming  |  🗺️ Adventurous
+- One selectable at a time, default: Calming
+
+Story direction field:
+- Label: "Anything specific? (optional)"
+- Textarea, placeholder: "Make the elephant fly... end with a rainbow..."
+- Max 150 characters, show counter
+
+"✨ Generate My Story" button:
+- Full width, golden, rounded
+- Active only when: name + toy filled + voice selected
+- On click: just console.log() all values for now
+
+---
+
+## State & Navigation
+- Use React useState for all form state
+- Simple screen state: 'setup' | 'generator'
+- If localStorage has 'familySetup: complete' → go straight to Screen 2
+- On Screen 2, show small "Edit Voices" link top right → goes back to Screen 1
+- Store voice labels from setup in localStorage so Screen 2 shows correct names
+
+## No external UI libraries — pure CSS + React
+## No API calls yet — just the UI shell
