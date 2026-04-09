@@ -1,0 +1,161 @@
+Fix two things in Story Seeds:
+
+## Fix 1 — Recording Modal Overlay (Screen 1)
+
+The teleprompter modal is showing behind other cards and getting 
+clipped. Fix the layout completely:
+
+When "Record Voice" is clicked on any card:
+- Show a FULL SCREEN overlay (position: fixed, top:0, left:0, 
+  width:100vw, height:100vh, z-index: 9999)
+- Semi-transparent dark background: rgba(5, 5, 20, 0.95)
+- Centered modal card: max-width 420px, padding 32px, 
+  border-radius 24px
+- Background: #0d0d2b with a soft purple border
+
+Modal layout top to bottom:
+1. Header: "🎙️ Recording — [Name]" in gold Lora font
+2. Close X button top right (only before recording starts)
+3. Divider line
+4. Script box:
+   - Scrollable if needed but show full script
+   - Each word is a <span> with class 'word'
+   - Default color: rgba(255,255,255,0.4)
+   - Highlighted word: color white, background rgba(255,200,50,0.2), 
+     border-radius 4px
+   - Font: Lora serif, 18px, line-height 1.8
+   - Padding: 20px
+   - Background: rgba(255,255,255,0.04)
+   - Border-radius: 12px
+5. Instruction text below script: 
+   "Read through the script above, then hit record when ready"
+   Small, muted, centered
+6. Waveform visualizer (20 bars, gold, only visible during recording)
+7. Volume feedback text
+8. Timer display: "0:00 / 0:30"
+9. Action buttons:
+   - Before recording: single "🎙️ Start Recording" button (gold, full width)
+   - During recording: single "⏹ Stop" button (red, full width)
+   - After recording: "▶️ Play Back" and "✅ Use This" and "🔄 Re-record" 
+     three buttons in a row
+
+Make sure the modal is always fully visible and scrollable on 
+mobile (overflow-y: auto on the overlay).
+Clicking the dark overlay background cancels/closes the modal 
+(only if not currently recording).
+
+## Fix 2 — Complete UI redesign of Screen 2 (Story Generator)
+
+Replace the current dark navy + yellow color scheme with a 
+magical, child-friendly design:
+
+### Color Palette
+--bg-deep: #0a0118 (very deep purple-black)
+--bg-card: #130a2e (dark purple card)
+--bg-input: #1a1040 (slightly lighter purple for inputs)
+--accent-primary: #c084fc (soft lavender-purple — replaces gold)
+--accent-warm: #f0abfc (pink-purple for highlights)
+--accent-star: #fde68a (soft warm yellow — only for stars/sparkles)
+--text-primary: #f5f0ff (near white with purple tint)
+--text-muted: #a78bfa (muted lavender)
+--border-soft: rgba(192, 132, 252, 0.2)
+
+### Typography
+- Headings: Google Font "Fredoka One" — round, playful, child-friendly
+- Body/labels: Google Font "Nunito" — soft, rounded, very readable
+- Import both in index.html:
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+
+### Screen 2 specific changes:
+
+Page background:
+- Deep purple gradient: radial-gradient(ellipse at top, #1a0533 0%, #0a0118 70%)
+- Animated floating stars (increase star count to 80, mix sizes)
+- Add 3-4 large soft glowing orbs in background corners 
+  (blurred circles, purple/pink, opacity 0.15, CSS only)
+
+Header:
+- "✨ Tonight's Story" in Fredoka One, 36px, color #f5f0ff
+- Letter-spacing: 0.5px
+- Subtitle: "A bedtime story, just for them" in Nunito, 
+  color var(--text-muted), 16px
+- Add a soft glow text-shadow: 0 0 30px rgba(192,132,252,0.5)
+
+Input fields:
+- Background: var(--bg-input)
+- Border: 1px solid var(--border-soft)
+- Border-radius: 16px
+- Padding: 14px 18px
+- Font: Nunito 16px, color var(--text-primary)
+- Label font: Nunito 11px, letter-spacing 1.5px, 
+  color var(--text-muted), font-weight 700
+- On focus: border-color var(--accent-primary), 
+  box-shadow: 0 0 0 3px rgba(192,132,252,0.15)
+- Placeholder: color rgba(167,139,250,0.5)
+
+Narrator card (Dad card currently shown):
+- Background: linear-gradient(135deg, #1a0a3d, #2d1060)
+- Border: 2px solid var(--accent-primary)
+- Border-radius: 20px
+- Emoji: 48px
+- Name: Fredoka One, 18px, color white
+- Selected state: 
+  border-color: #c084fc
+  box-shadow: 0 0 20px rgba(192,132,252,0.4)
+  background: linear-gradient(135deg, #2d1060, #4a1d96)
+
+Mood pills (Funny / Calming / Adventurous):
+- Default: background rgba(192,132,252,0.1), 
+  border 1px solid rgba(192,132,252,0.3),
+  color var(--text-muted), border-radius: 50px, 
+  padding: 10px 20px, font: Nunito 14px 600
+- Selected: background rgba(192,132,252,0.25),
+  border-color var(--accent-primary),
+  color white,
+  box-shadow: 0 0 12px rgba(192,132,252,0.3)
+
+Story direction textarea:
+- Same input styling as fields above
+- Min-height: 80px
+- Resize: none
+
+Story element chips (below textarea):
+- Small rounded pills: border-radius 50px
+- Background: rgba(240,171,252,0.08)
+- Border: 1px solid rgba(240,171,252,0.2)
+- Color: #f0abfc
+- Font: Nunito 13px
+- On tap: background rgba(240,171,252,0.2), 
+  border-color #f0abfc, color white
+- Add a soft ✨ sparkle animation on tap 
+  (scale 1 → 1.1 → 1, 200ms)
+
+Generate button:
+- Background: linear-gradient(135deg, #7c3aed, #a855f7)
+- Border: none
+- Border-radius: 20px
+- Padding: 18px 24px
+- Font: Fredoka One, 20px, color white
+- Box-shadow: 0 8px 32px rgba(139,92,246,0.4)
+- Hover: transform translateY(-2px), 
+  box-shadow: 0 12px 40px rgba(139,92,246,0.5)
+- Active: transform translateY(0)
+- Text: "✨ Generate My Story"
+- Disabled: opacity 0.4, no hover effects, cursor not-allowed
+
+Progress stepper at top:
+- Use Nunito 11px for step labels
+- Active step: color white, icon in purple circle
+- Completed step: soft green checkmark
+- Inactive: muted lavender
+- Connector line: rgba(192,132,252,0.2)
+
+Overall spacing:
+- Page padding: 24px horizontal
+- Gap between form sections: 28px
+- Card padding: 20px
+- All border-radius minimum 16px — nothing sharp
+
+Apply this same color system and font system to ALL screens 
+(Screen 1 voice setup, Screen 3 story playback, 
+Past Stories screen) for consistency.

@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Inter:wght@300;400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;700&family=Lora:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;500;600&display=swap');
 
 * {
   margin: 0;
@@ -7,28 +7,44 @@
 }
 
 :root {
-  --bg: #0a0a1a;
-  --bg-card: #12122a;
-  --bg-card-hover: #181836;
-  --purple: #7c6ff7;
-  --purple-light: #a89cff;
-  --purple-dim: rgba(124, 111, 247, 0.15);
-  --indigo: #4f46e5;
-  --gold: #f0c040;
-  --gold-light: #ffe082;
-  --gold-dim: rgba(240, 192, 64, 0.15);
+  /* Core backgrounds */
+  --bg: #0a0118;
+  --bg-card: #130a2e;
+  --bg-input: #1a1040;
+  --bg-card-hover: #1c0e3a;
+  /* Accent colors */
+  --accent: #c084fc;
+  --accent-primary: #c084fc;
+  --accent-warm: #f0abfc;
+  --accent-star: #fde68a;
+  /* Legacy aliases kept for compatibility */
+  --purple: #c084fc;
+  --purple-light: #e0b4fd;
+  --purple-dim: rgba(192, 132, 252, 0.15);
+  --gold: #c084fc;
+  --gold-light: #f0abfc;
+  --gold-dim: rgba(192, 132, 252, 0.15);
+  --indigo: #7c3aed;
+  /* Status colors */
   --green: #4ade80;
   --red: #f87171;
-  --text: #e8e4ff;
-  --text-muted: #8880b0;
-  --border: rgba(124, 111, 247, 0.2);
-  --border-gold: rgba(240, 192, 64, 0.4);
-  --font-heading: 'Lora', Georgia, serif;
-  --font-body: 'Inter', system-ui, sans-serif;
+  /* Text */
+  --text: #f5f0ff;
+  --text-muted: #a78bfa;
+  /* Borders */
+  --border: rgba(192, 132, 252, 0.2);
+  --border-soft: rgba(192, 132, 252, 0.2);
+  --border-gold: rgba(192, 132, 252, 0.4);
+  /* Fonts */
+  --font-heading: 'Fredoka One', 'Lora', cursive;
+  --font-body: 'Nunito', 'Inter', system-ui, sans-serif;
+  /* Radii */
   --radius: 16px;
   --radius-sm: 10px;
   --radius-pill: 999px;
   --transition: 0.2s ease;
+  /* Surface (used by older component styles) */
+  --surface: #130a2e;
 }
 
 html, body, #root {
@@ -37,7 +53,9 @@ html, body, #root {
 
 body {
   font-family: var(--font-body);
-  background-color: var(--bg);
+  background: radial-gradient(ellipse at top, #1a0533 0%, #0a0118 70%);
+  background-attachment: fixed;
+  min-height: 100vh;
   color: var(--text);
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
@@ -1156,3 +1174,453 @@ body {
   from { opacity: 0; transform: translateY(12px); }
   to   { opacity: 1; transform: translateY(0); }
 }
+
+/* ════════════════════════════════════════════════════════
+   REDESIGN OVERRIDES — applied over base styles
+   ════════════════════════════════════════════════════════ */
+
+/* ── Glowing background orbs ── */
+.orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  pointer-events: none;
+}
+.orb-tl { top: -12%; left: -8%; width: 520px; height: 520px; background: #7c3aed; opacity: 0.13; }
+.orb-br { bottom: -12%; right: -8%; width: 520px; height: 520px; background: #a855f7; opacity: 0.12; }
+.orb-tr { top: -5%; right: -5%; width: 300px; height: 300px; background: #c084fc; opacity: 0.07; }
+.orb-bl { bottom: -5%; left: -5%; width: 300px; height: 300px; background: #f0abfc; opacity: 0.06; }
+
+/* ── Typography overrides ── */
+.screen-title {
+  font-family: var(--font-heading);
+  font-size: 30px;
+  font-weight: 400;
+  letter-spacing: 0.5px;
+  text-shadow: 0 0 30px rgba(192,132,252,0.5);
+  color: var(--text);
+  margin-bottom: 6px;
+}
+.screen-subtitle {
+  font-family: var(--font-body);
+  font-size: 15px;
+  color: var(--text-muted);
+}
+.section-label {
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  margin-bottom: 14px;
+}
+
+/* ── Input fields ── */
+.field-label {
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  margin-bottom: 8px;
+  display: block;
+}
+.field-input {
+  width: 100%;
+  background: var(--bg-input);
+  border: 1px solid var(--border-soft);
+  border-radius: 16px;
+  padding: 14px 18px;
+  font-family: var(--font-body);
+  font-size: 16px;
+  color: var(--text);
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.field-input:focus {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px rgba(192,132,252,0.15);
+}
+.field-input::placeholder { color: rgba(167,139,250,0.5); }
+.field-textarea {
+  width: 100%;
+  background: var(--bg-input);
+  border: 1px solid var(--border-soft);
+  border-radius: 16px;
+  padding: 14px 18px;
+  font-family: var(--font-body);
+  font-size: 16px;
+  color: var(--text);
+  min-height: 80px;
+  resize: none;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.field-textarea:focus {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px rgba(192,132,252,0.15);
+}
+.field-textarea::placeholder { color: rgba(167,139,250,0.5); }
+
+/* ── Narrator (storyteller) cards ── */
+.storyteller-card {
+  background: linear-gradient(135deg, #1a0a3d, #2d1060);
+  border: 2px solid rgba(192,132,252,0.25);
+  border-radius: 20px;
+  padding: 16px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+  flex: 1;
+  min-width: 0;
+}
+.storyteller-card.active {
+  border-color: #c084fc;
+  box-shadow: 0 0 20px rgba(192,132,252,0.4);
+  background: linear-gradient(135deg, #2d1060, #4a1d96);
+}
+.storyteller-emoji { font-size: 48px; line-height: 1; }
+.storyteller-name {
+  font-family: 'Fredoka One', cursive;
+  font-size: 18px;
+  color: white;
+  font-weight: 400;
+}
+
+/* ── Mood pills ── */
+.mood-pill {
+  background: rgba(192,132,252,0.08);
+  border: 1px solid rgba(192,132,252,0.3);
+  color: var(--text-muted);
+  border-radius: 50px;
+  padding: 10px 20px;
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s;
+}
+.mood-pill.active {
+  background: rgba(192,132,252,0.25);
+  border-color: var(--accent-primary);
+  color: white;
+  box-shadow: 0 0 12px rgba(192,132,252,0.3);
+}
+.mood-pill:hover:not(.active) {
+  background: rgba(192,132,252,0.12);
+  border-color: rgba(192,132,252,0.5);
+}
+
+/* ── Generate button ── */
+.btn-gold {
+  background: linear-gradient(135deg, #7c3aed, #a855f7);
+  border: none;
+  border-radius: 20px;
+  padding: 18px 24px;
+  font-family: 'Fredoka One', cursive;
+  font-size: 20px;
+  font-weight: 400;
+  color: white;
+  box-shadow: 0 8px 32px rgba(139,92,246,0.4);
+  transition: transform 0.2s, box-shadow 0.2s, opacity 0.2s;
+  cursor: pointer;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  letter-spacing: 0.3px;
+}
+.btn-gold:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 40px rgba(139,92,246,0.5);
+}
+.btn-gold:active:not(:disabled) { transform: translateY(0); }
+.btn-gold:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ── Voice cards ── */
+.voice-card {
+  background: linear-gradient(135deg, #130a2e, #1c0e3a);
+  border: 1px solid rgba(192,132,252,0.2);
+  border-radius: 20px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.voice-card.recorded {
+  border-color: rgba(192,132,252,0.5);
+  background: linear-gradient(135deg, #1e0d42, #2d1060);
+}
+
+/* ── Progress stepper redesign ── */
+.progress-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 0 20px;
+  gap: 0;
+}
+.stepper-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  opacity: 0.3;
+  flex-shrink: 0;
+  transition: opacity 0.3s;
+}
+.stepper-active { opacity: 1; }
+.stepper-done { opacity: 0.65; }
+.stepper-circle {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(192,132,252,0.07);
+  border: 1px solid rgba(192,132,252,0.2);
+  font-size: 16px;
+  transition: all 0.3s;
+}
+.circle-active {
+  background: rgba(124, 58, 237, 0.28);
+  border-color: #c084fc;
+  box-shadow: 0 0 12px rgba(192,132,252,0.3);
+}
+.circle-done {
+  background: rgba(74,222,128,0.1);
+  border-color: rgba(74,222,128,0.4);
+}
+.stepper-icon { font-size: 16px; line-height: 1; }
+.stepper-done .stepper-icon { color: #4ade80; font-size: 14px; font-weight: 700; }
+.stepper-label {
+  font-family: var(--font-body);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.stepper-active .stepper-label { color: #e0b4fd; }
+.stepper-connector {
+  height: 1px;
+  width: 28px;
+  background: rgba(192,132,252,0.2);
+  flex-shrink: 0;
+  margin-bottom: 26px;
+  margin-left: 4px;
+  margin-right: 4px;
+}
+.connector-done { background: rgba(192,132,252,0.45); }
+
+/* ── Recording overlay (portal — renders in document.body) ── */
+.rc-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 9999;
+  background: rgba(5, 5, 20, 0.95);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
+  padding: 20px;
+}
+.rc-modal {
+  width: 100%;
+  max-width: 420px;
+  background: #0d0d2b;
+  border: 1px solid rgba(192,132,252,0.3);
+  border-radius: 24px;
+  padding: 28px 32px 32px;
+  flex-shrink: 0;
+}
+.rc-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.rc-modal-title {
+  font-family: 'Lora', serif;
+  font-size: 17px;
+  font-weight: 600;
+  color: #c084fc;
+}
+.rc-close {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 18px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+  line-height: 1;
+  transition: color 0.2s;
+}
+.rc-close:hover { color: var(--text); }
+.rc-divider {
+  height: 1px;
+  background: rgba(192,132,252,0.2);
+  margin-bottom: 20px;
+}
+.rc-script-box {
+  background: rgba(255,255,255,0.04);
+  border-radius: 12px;
+  padding: 20px;
+  font-family: 'Lora', serif;
+  font-size: 17px;
+  line-height: 1.8;
+  margin-bottom: 14px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.tele-word { color: rgba(255,255,255,0.35); }
+.tele-active { color: white; background: rgba(255,200,50,0.18); border-radius: 4px; padding: 0 2px; }
+.rc-hint {
+  font-size: 13px;
+  color: var(--text-muted);
+  text-align: center;
+  margin-bottom: 20px;
+  line-height: 1.5;
+}
+.rc-recording-ui {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0 20px;
+}
+.rc-waveform { border-radius: 10px; display: block; }
+.rc-volume {
+  font-size: 14px;
+  color: #c084fc;
+  font-weight: 600;
+  text-align: center;
+  min-height: 20px;
+}
+.rc-timer {
+  font-size: 30px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  letter-spacing: 0.06em;
+}
+.rc-actions { display: flex; flex-direction: column; gap: 10px; }
+.rc-btn {
+  width: 100%;
+  padding: 14px 20px;
+  border-radius: 14px;
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  border: none;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.rc-btn-primary {
+  background: linear-gradient(135deg, #7c3aed, #a855f7);
+  color: white;
+  box-shadow: 0 4px 20px rgba(139,92,246,0.4);
+}
+.rc-btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(139,92,246,0.5); }
+.rc-btn-danger {
+  background: rgba(248,113,113,0.15);
+  border: 1px solid rgba(248,113,113,0.5);
+  color: #f87171;
+}
+.rc-btn-danger:hover { background: rgba(248,113,113,0.25); }
+.rc-btn-secondary {
+  background: rgba(192,132,252,0.1);
+  border: 1px solid rgba(192,132,252,0.3);
+  color: var(--text-muted);
+}
+.rc-btn-secondary.playing {
+  background: rgba(192,132,252,0.2);
+  border-color: var(--accent-primary);
+  color: white;
+}
+.rc-btn-ghost {
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.1);
+  color: var(--text-muted);
+}
+.rc-btn-ghost:hover { background: rgba(255,255,255,0.08); color: var(--text); }
+.rc-review-row {
+  display: flex;
+  gap: 8px;
+}
+.rc-review-row .rc-btn {
+  flex: 1;
+  font-size: 13px;
+  padding: 12px 8px;
+  border-radius: 12px;
+}
+
+/* Tips inside the rc-modal */
+.tips-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+.tip-item {
+  font-size: 14px;
+  color: var(--text-muted);
+  padding: 10px 14px;
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(192,132,252,0.15);
+  border-radius: 10px;
+}
+.tips-autodismiss { font-size: 12px; color: var(--text-muted); opacity: 0.45; text-align: center; }
+
+/* ── Preview play button in SetupScreen ── */
+.preview-play-btn {
+  background: rgba(192,132,252,0.1);
+  border: 1px solid rgba(192,132,252,0.3);
+  border-radius: 8px;
+  color: #c084fc;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 14px;
+  cursor: pointer;
+  font-family: var(--font-body);
+  transition: background 0.2s;
+}
+.preview-play-btn:hover { background: rgba(192,132,252,0.18); }
+
+/* ── Voice status badge ── */
+.voice-status {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #c084fc;
+}
+.voice-status svg { width: 14px; height: 14px; stroke: #c084fc; }
+
+/* ── Voice card footer ── */
+.voice-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.voice-card-footer .btn-ghost { font-size: 12px; padding: 6px 14px; }
+
+/* ── char counter color fix ── */
+.char-counter { font-size: 12px; color: var(--text-muted); text-align: right; margin-top: 4px; }
+.char-counter.limit { color: #f87171; }

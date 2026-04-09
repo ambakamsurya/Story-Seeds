@@ -18,7 +18,9 @@ export function ProgressStepper({ currentStep }: Props) {
         return (
           <div key={i} className="stepper-row">
             <div className={`stepper-item${isActive ? " stepper-active" : isDone ? " stepper-done" : ""}`}>
-              <span className="stepper-icon">{isDone ? "✓" : step.icon}</span>
+              <div className={`stepper-circle${isActive ? " circle-active" : isDone ? " circle-done" : ""}`}>
+                <span className="stepper-icon">{isDone ? "✓" : step.icon}</span>
+              </div>
               <span className="stepper-label">{step.label}</span>
             </div>
             {i < STEPS.length - 1 && (

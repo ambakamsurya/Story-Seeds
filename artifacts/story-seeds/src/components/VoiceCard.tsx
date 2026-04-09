@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from "react";
+import { createPortal } from "react-dom";
 
 export interface VoiceCardData {
   emoji: string;
@@ -90,10 +91,7 @@ export function VoiceCard({ emoji, defaultLabel, editableLabel, data, onChange }
     }
   }, [overlayMode, pendingBlob]);
 
-  // Cleanup on unmount
-  useEffect(() => {
-    return () => teardown();
-  }, []);
+  useEffect(() => { return () => teardown(); }, []);
 
   const teardown = () => {
     if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
@@ -112,26 +110,23 @@ export function VoiceCard({ emoji, defaultLabel, editableLabel, data, onChange }
     if (!ctx) return;
 
     const bufferLen = analyser.frequencyBinCount;
-    const data = new Uint8Array(bufferLen);
-    analyser.getByteFrequencyData(data);
+    const dataArr = new Uint8Array(bufferLen);
+    analyser.getByteFrequencyData(dataArr);
 
     const W = canvas.width, H = canvas.height;
     ctx.clearRect(0, 0, W, H);
 
-    const bars = 20;
-    const gap = 3;
+    const bars = 20, gap = 3;
     const bw = (W - gap * (bars - 1)) / bars;
     const step = Math.floor(bufferLen / bars);
 
     for (let i = 0; i < bars; i++) {
       let sum = 0;
-      for (let j = 0; j < step; j++) sum += data[i * step + j];
+      for (let j = 0; j < step; j++) sum += dataArr[i * step + j];
       const avg = sum / step;
       const bh = Math.max(4, (avg / 255) * H);
-      const x = i * (bw + gap);
-      const y = (H - bh) / 2;
-      ctx.fillStyle = "rgba(240, 192, 64, 0.85)";
-      ctx.fillRect(x, y, bw, bh);
+      ctx.fillStyle = "rgba(192, 132, 252, 0.85)";
+      ctx.fillRect(i * (bw + gap), (H - bh) / 2, bw, bh);
     }
 
     animFrameRef.current = requestAnimationFrame(drawWaveform);
@@ -168,7 +163,6 @@ export function VoiceCard({ emoji, defaultLabel, editableLabel, data, onChange }
       mr.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
 
       mr.onstop = () => {
-        // Teardown audio graph
         if (animFrameRef.current) { cancelAnimationFrame(animFrameRef.current); animFrameRef.current = null; }
         if (audioCtxRef.current) { audioCtxRef.current.close().catch(() => {}); audioCtxRef.current = null; }
         analyserRef.current = null;
@@ -221,6 +215,18 @@ export function VoiceCard({ emoji, defaultLabel, editableLabel, data, onChange }
     }
   };
 
+  const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget) return;
+    if (overlayMode === "recording") return; // can't close while recording
+    if (overlayMode === "tips") localStorage.setItem(TIPS_KEY, "true");
+    setOverlayMode("none");
+  };
+
+  const handleStopRecording = () => {
+    cancelledRef.current = false;
+    doStop();
+  };
+
   const handleCancelRecording = () => {
     cancelledRef.current = true;
     doStop();
@@ -234,7 +240,7 @@ export function VoiceCard({ emoji, defaultLabel, editableLabel, data, onChange }
   };
 
   const handleReRecord = () => {
-    if (reviewAudioRef.current) { reviewAudioRef.current.pause(); }
+    if (reviewAudioRef.current) reviewAudioRef.current.pause();
     setIsPlayingReview(false);
     setPendingBlob(null);
     setElapsed(0);
@@ -257,18 +263,107 @@ export function VoiceCard({ emoji, defaultLabel, editableLabel, data, onChange }
   const highlightedCount =
     overlayMode === "recording"
       ? Math.min(Math.floor(elapsed * WORDS_PER_SECOND), SCRIPT_WORDS.length)
-      : overlayMode === "reviewing"
-      ? SCRIPT_WORDS.length
-      : 0;
+      : overlayMode === "reviewing" ? SCRIPT_WORDS.length : 0;
 
   const isRecorded = !!data.audioBlob;
-  const almostDone = overlayMode === "recording" && elapsed >= 28 && elapsed < 30;
 
   const VOLUME_TEXT = {
     low: "📢 Speak a little louder",
     good: "✨ Sounds great, keep going!",
     high: "📉 Move phone slightly further",
   };
+
+  // ── Overlay portal ──────────────────────────────────────────────────────────
+  const overlayEl = overlayMode !== "none" && (
+    <div className="rc-backdrop" onClick={handleBackdropClick}>
+
+      {/* Tips card */}
+      {overlayMode === "tips" && (
+        <div className="rc-modal" onClick={e => e.stopPropagation()}>
+          <div className="rc-modal-header">
+            <span className="rc-modal-title">Before you record…</span>
+            <button className="rc-close" onClick={() => { localStorage.setItem(TIPS_KEY, "true"); setOverlayMode("teleprompter"); }}>✕</button>
+          </div>
+          <div className="rc-divider" />
+          <div className="tips-list">
+            <div className="tip-item">🔇 Find a quiet spot</div>
+            <div className="tip-item">📱 Phone 6 inches from mouth</div>
+            <div className="tip-item">🗣️ Speak naturally, don't rush</div>
+            <div className="tip-item">📖 Read the script below</div>
+          </div>
+          <div className="tips-autodismiss">Continuing in a moment…</div>
+        </div>
+      )}
+
+      {/* Main recording modal */}
+      {(overlayMode === "teleprompter" || overlayMode === "recording" || overlayMode === "reviewing") && (
+        <div className="rc-modal" onClick={e => e.stopPropagation()}>
+          {/* Header */}
+          <div className="rc-modal-header">
+            <span className="rc-modal-title">🎙️ Recording — {data.label || defaultLabel}</span>
+            {overlayMode !== "recording" && (
+              <button className="rc-close" onClick={() => setOverlayMode("none")}>✕</button>
+            )}
+          </div>
+          <div className="rc-divider" />
+
+          {/* Script */}
+          <div className="rc-script-box">
+            {SCRIPT_WORDS.map((word, i) => (
+              <span key={i} className={i < highlightedCount ? "tele-word tele-active" : "tele-word"}>
+                {word}{" "}
+              </span>
+            ))}
+          </div>
+
+          {overlayMode === "teleprompter" && (
+            <p className="rc-hint">Read through the script above, then hit record when ready.</p>
+          )}
+
+          {/* Waveform + volume + timer (recording only) */}
+          {overlayMode === "recording" && (
+            <div className="rc-recording-ui">
+              <canvas ref={canvasRef} className="rc-waveform" width={330} height={52} />
+              <div className="rc-volume">{VOLUME_TEXT[volumeFeedback]}</div>
+              <div className="rc-timer">{formatTime(elapsed)} / 0:30</div>
+            </div>
+          )}
+
+          {/* Action buttons */}
+          <div className="rc-actions">
+            {overlayMode === "teleprompter" && (
+              <button className="rc-btn rc-btn-primary" onClick={startRecording}>
+                🎙️ Start Recording
+              </button>
+            )}
+
+            {overlayMode === "recording" && (
+              <button className="rc-btn rc-btn-danger" onClick={handleStopRecording}>
+                ⏹ Stop
+              </button>
+            )}
+
+            {overlayMode === "reviewing" && (
+              <div className="rc-review-row">
+                <button
+                  className={`rc-btn rc-btn-secondary${isPlayingReview ? " playing" : ""}`}
+                  onClick={handlePlayReview}
+                >
+                  {isPlayingReview ? "⏹ Stop" : "▶ Play Back"}
+                </button>
+                <button className="rc-btn rc-btn-primary" onClick={handleConfirm}>
+                  ✅ Use This
+                </button>
+                <button className="rc-btn rc-btn-ghost" onClick={handleReRecord}>
+                  🔄 Re-record
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <>
@@ -312,104 +407,8 @@ export function VoiceCard({ emoji, defaultLabel, editableLabel, data, onChange }
         </div>
       </div>
 
-      {/* ── Full-screen recording overlay ── */}
-      {overlayMode !== "none" && (
-        <div className="recording-overlay">
-          {/* Tips card */}
-          {overlayMode === "tips" && (
-            <div className="tips-card">
-              <h2 className="tips-title">Before you record…</h2>
-              <div className="tips-list">
-                <div className="tip-item">🔇 Find a quiet spot</div>
-                <div className="tip-item">📱 Phone 6 inches from mouth</div>
-                <div className="tip-item">🗣️ Speak naturally, don't rush</div>
-                <div className="tip-item">📖 Read the script below</div>
-              </div>
-              <button
-                className="btn btn-ghost tips-dismiss"
-                onClick={() => {
-                  localStorage.setItem(TIPS_KEY, "true");
-                  setOverlayMode("teleprompter");
-                }}
-              >
-                Got it — let's go
-              </button>
-              <div className="tips-autodismiss">Auto-continuing in a moment…</div>
-            </div>
-          )}
-
-          {/* Teleprompter / Recording / Reviewing */}
-          {(overlayMode === "teleprompter" || overlayMode === "recording" || overlayMode === "reviewing") && (
-            <div className="overlay-inner">
-              {/* Header */}
-              <div className="overlay-header">
-                <span className="overlay-persona">
-                  {emoji} {data.label || defaultLabel}
-                </span>
-                {overlayMode === "teleprompter" && (
-                  <button className="overlay-cancel" onClick={() => setOverlayMode("none")}>
-                    ✕
-                  </button>
-                )}
-              </div>
-
-              {/* Script */}
-              <div className="teleprompter-script">
-                {SCRIPT_WORDS.map((word, i) => (
-                  <span
-                    key={i}
-                    className={i < highlightedCount ? "tele-word tele-active" : "tele-word"}
-                  >
-                    {word}{" "}
-                  </span>
-                ))}
-              </div>
-
-              {/* Mode-specific content */}
-              {overlayMode === "teleprompter" && (
-                <div className="overlay-actions">
-                  <p className="overlay-hint">Read through the script above, then hit record when ready.</p>
-                  <button className="btn btn-gold" onClick={startRecording}>
-                    🎙️ Start Recording
-                  </button>
-                </div>
-              )}
-
-              {overlayMode === "recording" && (
-                <div className="overlay-recording-ui">
-                  <canvas ref={canvasRef} className="waveform-canvas" width={300} height={56} />
-                  <div className="volume-feedback">{VOLUME_TEXT[volumeFeedback]}</div>
-                  <div className="overlay-timer">
-                    {almostDone
-                      ? `Almost done… ${AUTO_STOP_SECS - elapsed}s more`
-                      : formatTime(elapsed)}
-                  </div>
-                  <button className="btn btn-ghost overlay-cancel-inline" onClick={handleCancelRecording}>
-                    Cancel
-                  </button>
-                </div>
-              )}
-
-              {overlayMode === "reviewing" && (
-                <div className="review-actions">
-                  <button
-                    className={`btn btn-primary review-btn${isPlayingReview ? " playing" : ""}`}
-                    onClick={handlePlayReview}
-                  >
-                    {isPlayingReview ? "⏹ Stop" : "▶ Play it back"}
-                  </button>
-                  <button className="btn btn-gold review-btn" onClick={handleConfirm}>
-                    ✅ Sounds good — use this
-                  </button>
-                  <button className="btn btn-ghost review-btn" onClick={handleReRecord}>
-                    🔄 Re-record
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      )}
+      {/* Portal overlay — renders into document.body, escaping all stacking contexts */}
+      {overlayEl && createPortal(overlayEl, document.body)}
     </>
   );
 }

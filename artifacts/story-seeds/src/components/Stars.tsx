@@ -12,20 +12,23 @@ interface StarConfig {
 
 export function Stars() {
   const stars = useMemo<StarConfig[]>(() => {
-    const count = 120;
-    return Array.from({ length: count }, (_, i) => ({
+    return Array.from({ length: 80 }, (_, i) => ({
       id: i,
       x: Math.random() * 100,
       y: Math.random() * 100,
-      size: Math.random() * 2.5 + 0.5,
+      size: Math.random() * 2.8 + 0.4,
       dur: Math.random() * 4 + 2,
-      delay: Math.random() * 5,
-      maxOpacity: Math.random() * 0.5 + 0.1,
+      delay: Math.random() * 6,
+      maxOpacity: Math.random() * 0.55 + 0.1,
     }));
   }, []);
 
   return (
     <div className="stars-bg" aria-hidden="true">
+      <div className="orb orb-tl" />
+      <div className="orb orb-br" />
+      <div className="orb orb-tr" />
+      <div className="orb orb-bl" />
       {stars.map((s) => (
         <div
           key={s.id}
