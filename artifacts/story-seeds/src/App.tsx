@@ -70,7 +70,7 @@ export default function App() {
     });
   };
 
-  const handleSave = (ids: string[]) => {
+  const handleSave = (ids: (string | null)[]) => {
     localStorage.setItem(SETUP_DONE_KEY, "complete");
     localStorage.setItem(VOICE_IDS_KEY, JSON.stringify(ids));
     setVoiceIds(ids);

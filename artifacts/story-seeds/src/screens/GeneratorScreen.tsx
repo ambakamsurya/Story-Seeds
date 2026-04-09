@@ -21,6 +21,9 @@ const LOADING_MESSAGES = [
   "Waking up your storyteller... 🎙️",
 ];
 
+const VOICE_EMOJIS = ["🤱", "👨", "👴"];
+const VOICE_FALLBACK_LABELS = ["Mom", "Dad", "Custom"];
+
 const MAX_DIR = 150;
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -46,6 +49,18 @@ export function GeneratorScreen({ voices, voiceIds, onEditVoices }: Props) {
   const loadingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const audioBlobUrlRef = useRef<string | null>(null);
 
+  // Only show narrator cards for voices that have a voiceId
+  const availableNarrators = voices
+    .map((v, i) => ({ v, i, voiceId: voiceIds[i] }))
+    .filter((n) => n.voiceId !== null);
+
+  // Auto-select the only narrator if exactly one is available
+  useEffect(() => {
+    if (availableNarrators.length === 1 && selectedVoice === null) {
+      setSelectedVoice(availableNarrators[0].i);
+    }
+  }, [availableNarrators.length]);
+
   useEffect(() => {
     if (loading) {
       setLoadingMsgIdx(0);
@@ -63,7 +78,6 @@ export function GeneratorScreen({ voices, voiceIds, onEditVoices }: Props) {
     };
   }, [loading]);
 
-  // Revoke old blob URL when result changes
   useEffect(() => {
     return () => {
       if (audioBlobUrlRef.current) {
@@ -82,7 +96,7 @@ export function GeneratorScreen({ voices, voiceIds, onEditVoices }: Props) {
     setLoading(true);
 
     const narratorLabel =
-      voices[selectedVoice!].label || ["Mom", "Dad", "Custom"][selectedVoice!];
+      voices[selectedVoice!].label || VOICE_FALLBACK_LABELS[selectedVoice!];
     const voiceId = voiceIds[selectedVoice!] ?? undefined;
 
     try {
@@ -141,7 +155,7 @@ export function GeneratorScreen({ voices, voiceIds, onEditVoices }: Props) {
     setChildName("");
     setFavToy("");
     setTodayEvent("");
-    setSelectedVoice(null);
+    setSelectedVoice(availableNarrators.length === 1 ? availableNarrators[0].i : null);
     setMood("Calming");
     setDirection("");
     setError(null);
@@ -205,15 +219,15 @@ export function GeneratorScreen({ voices, voiceIds, onEditVoices }: Props) {
 
       <div className="section-label">Who's telling the story tonight?</div>
       <div className="storyteller-grid">
-        {voices.map((v, i) => (
+        {availableNarrators.map(({ v, i }) => (
           <button
             key={i}
             className={`storyteller-card${selectedVoice === i ? " active" : ""}`}
             onClick={() => setSelectedVoice(i)}
           >
-            <span className="storyteller-emoji">{["🤱", "👨", "👴"][i]}</span>
+            <span className="storyteller-emoji">{VOICE_EMOJIS[i]}</span>
             <span className="storyteller-name">
-              {v.label || ["Mom", "Dad", "Custom"][i]}
+              {v.label || VOICE_FALLBACK_LABELS[i]}
             </span>
           </button>
         ))}

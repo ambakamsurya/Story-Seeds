@@ -4,19 +4,26 @@ import { VoiceCard, VoiceCardData } from "../components/VoiceCard";
 interface Props {
   voices: VoiceCardData[];
   onVoiceChange: (index: number, data: Partial<VoiceCardData>) => void;
-  onSave: (voiceIds: string[]) => void;
+  onSave: (voiceIds: (string | null)[]) => void;
 }
 
-type UploadState = "idle" | "uploading" | "done" | "error";
+type UploadState = "idle" | "uploading" | "done" | "error" | "skipped";
 
 const VOICE_NAMES = ["StorySeed_Mom", "StorySeed_Dad"];
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+const CONFIGS = [
+  { emoji: "🤱", defaultLabel: "Mom", editableLabel: false },
+  { emoji: "👨", defaultLabel: "Dad", editableLabel: false },
+  { emoji: "👴", defaultLabel: "Grandma / Uncle / Sister…", editableLabel: true },
+];
 
 export function SetupScreen({ voices, onVoiceChange, onSave }: Props) {
   const [uploadStates, setUploadStates] = useState<UploadState[]>(["idle", "idle", "idle"]);
   const [isSaving, setIsSaving] = useState(false);
 
-  const allRecorded = voices.every((v) => v.audioBlob !== null);
+  const recordedCount = voices.filter((v) => v.audioBlob !== null).length;
+  const anyRecorded = recordedCount > 0;
   const anyError = uploadStates.some((s) => s === "error");
 
   const setUploadState = (index: number, state: UploadState) => {
@@ -28,9 +35,13 @@ export function SetupScreen({ voices, onVoiceChange, onSave }: Props) {
   };
 
   const handleSave = async () => {
-    if (!allRecorded || isSaving) return;
+    if (!anyRecorded || isSaving) return;
     setIsSaving(true);
-    setUploadStates(["uploading", "uploading", "uploading"]);
+
+    // Mark each slot: uploading if recorded, skipped if not
+    setUploadStates(
+      voices.map((v) => (v.audioBlob ? "uploading" : "skipped"))
+    );
 
     const voiceNames = [
       VOICE_NAMES[0],
@@ -40,9 +51,12 @@ export function SetupScreen({ voices, onVoiceChange, onSave }: Props) {
 
     const results = await Promise.all(
       voices.map(async (voice, i) => {
+        // Skip unrecorded slots — no API call, no voiceId
+        if (!voice.audioBlob) return null;
+
         try {
           const formData = new FormData();
-          formData.append("audio", voice.audioBlob!, "voice.webm");
+          formData.append("audio", voice.audioBlob, "voice.webm");
           formData.append("name", voiceNames[i]);
 
           const res = await fetch(`${BASE}/api/clone-voice`, {
@@ -67,15 +81,17 @@ export function SetupScreen({ voices, onVoiceChange, onSave }: Props) {
 
     setIsSaving(false);
 
-    if (results.every((id) => id !== null)) {
-      onSave(results as string[]);
+    // Proceed if at least one voiceId was obtained
+    const atLeastOneSuccess = results.some((id) => id !== null);
+    if (atLeastOneSuccess) {
+      onSave(results);
     }
   };
 
   const getBtnLabel = () => {
-    if (!allRecorded) return "Record all 3 voices to continue";
+    if (!anyRecorded) return "Record at least one voice to continue";
     if (isSaving) return "Creating your voices...";
-    if (anyError) return "Some uploads failed — try again";
+    if (anyError) return "Retry — some uploads failed";
     return "Save & Continue ✨";
   };
 
@@ -87,36 +103,42 @@ export function SetupScreen({ voices, onVoiceChange, onSave }: Props) {
       </p>
 
       <div className="voice-cards">
-        {[
-          { emoji: "🤱", defaultLabel: "Mom", editableLabel: false },
-          { emoji: "👨", defaultLabel: "Dad", editableLabel: false },
-          { emoji: "👴", defaultLabel: "Grandma / Uncle / Sister…", editableLabel: true },
-        ].map((cfg, i) => (
-          <div key={i}>
-            <VoiceCard
-              emoji={cfg.emoji}
-              defaultLabel={cfg.defaultLabel}
-              editableLabel={cfg.editableLabel}
-              data={voices[i]}
-              onChange={(partial) => onVoiceChange(i, partial)}
-            />
-            <UploadStatus state={uploadStates[i]} />
-          </div>
-        ))}
+        {CONFIGS.map((cfg, i) => {
+          const isRecorded = !!voices[i].audioBlob;
+          return (
+            <div
+              key={i}
+              className="voice-card-wrapper"
+              style={{ opacity: isRecorded ? 1 : 0.6, transition: "opacity 0.3s ease" }}
+            >
+              {!isRecorded && (
+                <span className="optional-badge">Optional</span>
+              )}
+              <VoiceCard
+                emoji={cfg.emoji}
+                defaultLabel={cfg.defaultLabel}
+                editableLabel={cfg.editableLabel}
+                data={voices[i]}
+                onChange={(partial) => onVoiceChange(i, partial)}
+              />
+              <UploadStatus state={uploadStates[i]} />
+            </div>
+          );
+        })}
       </div>
 
       <div className="save-btn-wrap">
         <button
           className="btn btn-gold"
           onClick={handleSave}
-          disabled={!allRecorded || isSaving}
+          disabled={!anyRecorded || isSaving}
         >
           {isSaving && <Spinner />}
           {getBtnLabel()}
         </button>
-        {!allRecorded && (
+        {anyRecorded && recordedCount < 3 && !isSaving && (
           <p className="save-hint">
-            {voices.filter((v) => v.audioBlob).length} of 3 voices recorded
+            {recordedCount} of 3 voices recorded — the rest are optional
           </p>
         )}
       </div>
@@ -125,7 +147,7 @@ export function SetupScreen({ voices, onVoiceChange, onSave }: Props) {
 }
 
 function UploadStatus({ state }: { state: UploadState }) {
-  if (state === "idle") return null;
+  if (state === "idle" || state === "skipped") return null;
 
   if (state === "uploading") {
     return (
@@ -137,11 +159,7 @@ function UploadStatus({ state }: { state: UploadState }) {
   }
 
   if (state === "done") {
-    return (
-      <div className="upload-status done">
-        🎙️ Voice ready!
-      </div>
-    );
+    return <div className="upload-status done">🎙️ Voice ready!</div>;
   }
 
   return (

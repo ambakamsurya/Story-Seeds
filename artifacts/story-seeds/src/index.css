@@ -567,6 +567,28 @@ body {
   background: linear-gradient(to top, var(--bg) 80%, transparent);
 }
 
+/* ── Voice card wrapper + optional badge ── */
+.voice-card-wrapper {
+  position: relative;
+}
+
+.optional-badge {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  z-index: 1;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  background: rgba(124, 111, 247, 0.1);
+  border: 1px solid rgba(124, 111, 247, 0.2);
+  border-radius: var(--radius-pill);
+  padding: 2px 8px;
+  pointer-events: none;
+}
+
 /* ── Upload status ── */
 .upload-status {
   display: flex;
