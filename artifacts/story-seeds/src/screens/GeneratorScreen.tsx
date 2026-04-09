@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { VoiceCardData } from "../components/VoiceCard";
 import { saveToLibrary } from "../lib/library";
 import type { ActiveStory } from "../lib/types";
@@ -9,6 +9,7 @@ interface Props {
   onEditVoices: () => void;
   onStoryReady: (story: ActiveStory) => void;
   onOpenLibrary: () => void;
+  stepperNode?: React.ReactNode;
 }
 
 const MOODS = [
@@ -30,7 +31,7 @@ const VOICE_FALLBACK_LABELS = ["Mom", "Dad", "Custom"];
 const MAX_DIR = 150;
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
-export function GeneratorScreen({ voices, voiceIds, onEditVoices, onStoryReady, onOpenLibrary }: Props) {
+export function GeneratorScreen({ voices, voiceIds, onEditVoices, onStoryReady, onOpenLibrary, stepperNode }: Props) {
   const [childName, setChildName] = useState("");
   const [favToy, setFavToy] = useState("");
   const [todayEvent, setTodayEvent] = useState("");
@@ -172,6 +173,7 @@ export function GeneratorScreen({ voices, voiceIds, onEditVoices, onStoryReady, 
 
   return (
     <div className="screen">
+      {stepperNode}
       <div className="top-nav">
         <span className="top-nav-title">Story Seeds</span>
         <div style={{ display: "flex", gap: 12, alignItems: "center" }}>

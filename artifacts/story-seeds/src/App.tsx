@@ -6,6 +6,7 @@ import { LibraryScreen } from "./screens/LibraryScreen";
 import { StoryScreen } from "./screens/StoryScreen";
 import { SharedStoryPage } from "./screens/SharedStoryPage";
 import { VoiceCardData } from "./components/VoiceCard";
+import { ProgressStepper } from "./components/ProgressStepper";
 import type { ActiveStory } from "./lib/types";
 
 export type { ActiveStory };
@@ -131,6 +132,7 @@ export default function App() {
             shareUrl={activeStory.shareUrl}
             storyId={activeStory.id}
             onNewStory={handleNewStory}
+            stepperNode={<ProgressStepper currentStep={3} />}
           />
         </div>
       </>
@@ -146,6 +148,7 @@ export default function App() {
             voices={voices}
             onVoiceChange={handleVoiceChange}
             onSave={handleSave}
+            stepperNode={<ProgressStepper currentStep={1} />}
           />
         )}
         {screen === "generator" && (
@@ -155,6 +158,7 @@ export default function App() {
             onEditVoices={() => setScreen("setup")}
             onStoryReady={setActiveStory}
             onOpenLibrary={() => setScreen("library")}
+            stepperNode={<ProgressStepper currentStep={2} />}
           />
         )}
         {screen === "library" && (

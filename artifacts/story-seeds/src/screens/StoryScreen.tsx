@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 interface Props {
   story: string;
@@ -8,6 +8,7 @@ interface Props {
   shareUrl: string | null;
   storyId: string;
   onNewStory: () => void;
+  stepperNode?: React.ReactNode;
 }
 
 function highlightName(text: string, name: string): React.ReactNode[] {
@@ -32,7 +33,7 @@ function formatTime(secs: number) {
   return `${m}:${rem.toString().padStart(2, "0")}`;
 }
 
-export function StoryScreen({ story, childName, narrator, audioUrl, shareUrl, onNewStory }: Props) {
+export function StoryScreen({ story, childName, narrator, audioUrl, shareUrl, onNewStory, stepperNode }: Props) {
   const paragraphs = story
     .split(/\n+/)
     .map((p) => p.trim())
@@ -111,6 +112,7 @@ export function StoryScreen({ story, childName, narrator, audioUrl, shareUrl, on
 
   return (
     <div className="screen">
+      {stepperNode}
       {audioUrl && (
         <audio ref={audioRef} src={audioUrl} preload="auto" style={{ display: "none" }} />
       )}

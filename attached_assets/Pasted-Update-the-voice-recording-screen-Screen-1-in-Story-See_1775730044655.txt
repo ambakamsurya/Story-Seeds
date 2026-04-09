@@ -1,0 +1,86 @@
+Update the voice recording screen (Screen 1) in Story Seeds with 
+these improvements:
+
+## 1 — Reading Script with Teleprompter
+
+When user clicks "Record Voice" on any card, show a modal/expanded 
+view with:
+
+- A warm reading script:
+  "Once upon a time, in a land not too far away, there lived a child 
+  who believed in magic. Every evening, as the sun painted the sky 
+  orange and pink, they would sit by the window and wonder... what 
+  adventure awaits tonight? The stars would twinkle softly, and the 
+  wind would whisper secrets only they could hear. And somewhere, 
+  not too far away, someone who loved them very much was thinking 
+  of them too."
+
+- Highlight each word in gold as recording timer progresses
+  (divide total words by 30 seconds to get words-per-second pace,
+  advance highlight at that rate)
+
+- Show the full script before recording starts so they can read 
+  it once before hitting record
+
+## 2 — Real-time Audio Feedback
+
+During recording, show:
+- An animated waveform visualizer using Web Audio API AnalyserNode
+  (simple bar visualizer, 20 bars, gold color, updates every 100ms)
+- Volume level indicator:
+  - Analyse average volume every 500ms
+  - If volume < 20% of max: show "📢 Speak a little louder"
+  - If volume > 90% of max: show "📉 Move phone slightly further"
+  - Otherwise: show "✨ Sounds great, keep going!"
+- Recording timer counting up (0:00 → 0:30)
+- At 0:28 show: "Almost done... 2 more seconds"
+- At 0:30 auto-stop recording
+
+## 3 — Playback Before Confirming
+
+After recording stops, show two buttons:
+- ▶️ "Play it back" — plays the recorded audio blob
+- ✅ "Sounds good — use this" — proceeds to upload/clone
+- 🔄 "Re-record" — clears and restarts
+
+Do not auto-submit. Always make them confirm first.
+
+## 4 — Pre-recording Tips Modal
+
+First time any record button is clicked (check localStorage 
+'recordingTipsShown'):
+Show a small tips card for 3 seconds then auto-dismiss:
+- 🔇 Find a quiet spot
+- 📱 Phone 6 inches from mouth
+- 🗣️ Speak naturally
+- "Dismiss" button to skip waiting
+
+Set 'recordingTipsShown' = true in localStorage after first show.
+Never show again after dismissed.
+
+## 5 — Voice Preview After Cloning
+
+After /api/clone-voice succeeds and voiceId is returned:
+Immediately call /api/preview-voice with the voiceId.
+
+New backend endpoint POST /api/preview-voice:
+- Accept { voiceId }
+- Call ElevenLabs TTS with voiceId and text: 
+  "Hello! I'm ready to tell some magical bedtime stories tonight."
+- Return base64 audio
+
+On the frontend:
+- Auto-play the preview audio
+- Show on the card: "🎙️ Hear your voice →" play button
+- Card shows green "Voice ready!" state
+
+## 6 — Progress Stepper
+
+Add a stepper at the top of the app (visible on all screens):
+Step 1: 🎙️ Set Up Voices
+Step 2: ✨ Build Story  
+Step 3: 🌙 Listen
+
+- Current step highlighted in gold
+- Completed steps show a checkmark
+- Not clickable (linear flow only)
