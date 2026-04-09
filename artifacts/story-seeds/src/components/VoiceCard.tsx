@@ -23,15 +23,25 @@ function formatTime(secs: number) {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
+function getBestMimeType(): string {
+  if (MediaRecorder.isTypeSupported("audio/webm;codecs=opus")) return "audio/webm;codecs=opus";
+  if (MediaRecorder.isTypeSupported("audio/webm")) return "audio/webm";
+  if (MediaRecorder.isTypeSupported("audio/ogg;codecs=opus")) return "audio/ogg;codecs=opus";
+  if (MediaRecorder.isTypeSupported("audio/ogg")) return "audio/ogg";
+  return "";
+}
+
 export function VoiceCard({ emoji, defaultLabel, editableLabel, data, onChange }: Props) {
   const [isRecording, setIsRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
+  const [mimeType, setMimeType] = useState("");
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
   useEffect(() => {
+    setMimeType(getBestMimeType());
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
       if (streamRef.current) streamRef.current.getTracks().forEach((t) => t.stop());
@@ -44,7 +54,11 @@ export function VoiceCard({ emoji, defaultLabel, editableLabel, data, onChange }
       streamRef.current = stream;
       chunksRef.current = [];
 
-      const mr = new MediaRecorder(stream);
+      const detectedMime = getBestMimeType();
+      setMimeType(detectedMime);
+
+      const mrOptions = detectedMime ? { mimeType: detectedMime } : {};
+      const mr = new MediaRecorder(stream, mrOptions);
       mediaRecorderRef.current = mr;
 
       mr.ondataavailable = (e) => {
@@ -52,7 +66,8 @@ export function VoiceCard({ emoji, defaultLabel, editableLabel, data, onChange }
       };
 
       mr.onstop = () => {
-        const blob = new Blob(chunksRef.current, { type: "audio/webm" });
+        const blobType = detectedMime || "audio/webm";
+        const blob = new Blob(chunksRef.current, { type: blobType });
         onChange({ audioBlob: blob, duration: elapsed });
         stream.getTracks().forEach((t) => t.stop());
         streamRef.current = null;
@@ -155,6 +170,11 @@ export function VoiceCard({ emoji, defaultLabel, editableLabel, data, onChange }
           <>
             <div style={{ fontSize: 13, color: "var(--text-muted)" }}>
               {formatTime(data.duration)} recorded
+              {mimeType && (
+                <span style={{ marginLeft: 6, opacity: 0.5, fontSize: 11 }}>
+                  ({mimeType.split(";")[0].replace("audio/", "")})
+                </span>
+              )}
             </div>
             <button className="btn btn-ghost" onClick={handleReRecord}>
               Re-record

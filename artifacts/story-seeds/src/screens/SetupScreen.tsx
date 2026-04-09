@@ -7,7 +7,12 @@ interface Props {
   onSave: (voiceIds: (string | null)[]) => void;
 }
 
-type UploadState = "idle" | "uploading" | "done" | "error" | "skipped";
+type UploadStatus = "idle" | "uploading" | "done" | "error" | "skipped";
+
+interface SlotState {
+  status: UploadStatus;
+  errorMsg?: string;
+}
 
 const VOICE_NAMES = ["StorySeed_Mom", "StorySeed_Dad"];
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -18,16 +23,18 @@ const CONFIGS = [
   { emoji: "👴", defaultLabel: "Grandma / Uncle / Sister…", editableLabel: true },
 ];
 
+const IDLE: SlotState = { status: "idle" };
+
 export function SetupScreen({ voices, onVoiceChange, onSave }: Props) {
-  const [uploadStates, setUploadStates] = useState<UploadState[]>(["idle", "idle", "idle"]);
+  const [slotStates, setSlotStates] = useState<SlotState[]>([IDLE, IDLE, IDLE]);
   const [isSaving, setIsSaving] = useState(false);
 
   const recordedCount = voices.filter((v) => v.audioBlob !== null).length;
   const anyRecorded = recordedCount > 0;
-  const anyError = uploadStates.some((s) => s === "error");
+  const anyError = slotStates.some((s) => s.status === "error");
 
-  const setUploadState = (index: number, state: UploadState) => {
-    setUploadStates((prev) => {
+  const setSlot = (index: number, state: SlotState) => {
+    setSlotStates((prev) => {
       const next = [...prev];
       next[index] = state;
       return next;
@@ -38,9 +45,8 @@ export function SetupScreen({ voices, onVoiceChange, onSave }: Props) {
     if (!anyRecorded || isSaving) return;
     setIsSaving(true);
 
-    // Mark each slot: uploading if recorded, skipped if not
-    setUploadStates(
-      voices.map((v) => (v.audioBlob ? "uploading" : "skipped"))
+    setSlotStates(
+      voices.map((v) => (v.audioBlob ? { status: "uploading" } : { status: "skipped" }))
     );
 
     const voiceNames = [
@@ -51,12 +57,11 @@ export function SetupScreen({ voices, onVoiceChange, onSave }: Props) {
 
     const results = await Promise.all(
       voices.map(async (voice, i) => {
-        // Skip unrecorded slots — no API call, no voiceId
         if (!voice.audioBlob) return null;
 
         try {
           const formData = new FormData();
-          formData.append("audio", voice.audioBlob, "voice.webm");
+          formData.append("audio", voice.audioBlob, "voice-recording.webm");
           formData.append("name", voiceNames[i]);
 
           const res = await fetch(`${BASE}/api/clone-voice`, {
@@ -70,10 +75,11 @@ export function SetupScreen({ voices, onVoiceChange, onSave }: Props) {
             throw new Error(data.error ?? "Upload failed");
           }
 
-          setUploadState(i, "done");
+          setSlot(i, { status: "done" });
           return data.voiceId;
-        } catch {
-          setUploadState(i, "error");
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : "Upload failed";
+          setSlot(i, { status: "error", errorMsg: msg });
           return null;
         }
       })
@@ -81,7 +87,6 @@ export function SetupScreen({ voices, onVoiceChange, onSave }: Props) {
 
     setIsSaving(false);
 
-    // Proceed if at least one voiceId was obtained
     const atLeastOneSuccess = results.some((id) => id !== null);
     if (atLeastOneSuccess) {
       onSave(results);
@@ -105,6 +110,7 @@ export function SetupScreen({ voices, onVoiceChange, onSave }: Props) {
       <div className="voice-cards">
         {CONFIGS.map((cfg, i) => {
           const isRecorded = !!voices[i].audioBlob;
+          const slot = slotStates[i];
           return (
             <div
               key={i}
@@ -121,7 +127,7 @@ export function SetupScreen({ voices, onVoiceChange, onSave }: Props) {
                 data={voices[i]}
                 onChange={(partial) => onVoiceChange(i, partial)}
               />
-              <UploadStatus state={uploadStates[i]} />
+              <UploadStatusRow slot={slot} />
             </div>
           );
         })}
@@ -146,10 +152,10 @@ export function SetupScreen({ voices, onVoiceChange, onSave }: Props) {
   );
 }
 
-function UploadStatus({ state }: { state: UploadState }) {
-  if (state === "idle" || state === "skipped") return null;
+function UploadStatusRow({ slot }: { slot: SlotState }) {
+  if (slot.status === "idle" || slot.status === "skipped") return null;
 
-  if (state === "uploading") {
+  if (slot.status === "uploading") {
     return (
       <div className="upload-status uploading">
         <Spinner size={12} />
@@ -158,13 +164,15 @@ function UploadStatus({ state }: { state: UploadState }) {
     );
   }
 
-  if (state === "done") {
+  if (slot.status === "done") {
     return <div className="upload-status done">🎙️ Voice ready!</div>;
   }
 
   return (
     <div className="upload-status error">
-      Try re-recording — needs to be clearer
+      {slot.errorMsg
+        ? `Error: ${slot.errorMsg}`
+        : "Try re-recording — needs to be clearer"}
     </div>
   );
 }

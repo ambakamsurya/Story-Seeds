@@ -1,0 +1,75 @@
+Debug the voice cloning upload error in /api/clone-voice endpoint.
+
+## Step 1 — Add detailed error logging on the backend
+
+In the /api/clone-voice route, wrap everything in try/catch and log:
+- The incoming request (file size, mimetype, name)
+- The exact FormData being sent to ElevenLabs
+- The full ElevenLabs response (status code + response body) whether success or fail
+- console.log every step so we can see exactly where it breaks
+
+Return the actual ElevenLabs error message to the frontend temporarily:
+{
+  "error": "ElevenLabs said: " + actualErrorMessage
+}
+
+## Step 2 — Fix common MediaRecorder format issues
+
+In the frontend recording logic, update MediaRecorder setup:
+
+// Use the most compatible format
+const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') 
+  ? 'audio/webm;codecs=opus'
+  : MediaRecorder.isTypeSupported('audio/webm')
+  ? 'audio/webm'
+  : 'audio/ogg'
+
+const mediaRecorder = new MediaRecorder(stream, { mimeType })
+
+When constructing the blob for upload, force it as audio/mpeg or audio/wav:
+// Collect all chunks
+const audioBlob = new Blob(audioChunks, { type: mimeType })
+
+When sending FormData to backend:
+formData.append('audio', audioBlob, 'voice-recording.webm')
+
+## Step 3 — Fix backend FormData construction for ElevenLabs
+
+ElevenLabs /v1/voices/add is strict about FormData format.
+Use the 'form-data' npm package on the backend (not native FormData):
+
+npm install form-data node-fetch
+
+In the route:
+import FormData from 'form-data'
+import fetch from 'node-fetch'
+
+const form = new FormData()
+form.append('name', name)
+form.append('files', audioBuffer, {
+  filename: 'recording.webm',
+  contentType: 'audio/webm',
+})
+
+// audioBuffer = the raw buffer from multer (req.file.buffer)
+
+Use multer for handling the incoming file:
+npm install multer
+
+const multer = require('multer')
+const upload = multer({ storage: multer.memoryStorage() })
+
+router.post('/clone-voice', upload.single('audio'), async (req, res) => {
+  const audioBuffer = req.file.buffer
+  const name = req.body.name
+  // ... rest of the logic
+})
+
+## Step 4 — Show real error to user temporarily
+
+On the frontend, show the actual error message returned from backend
+instead of the generic "Recording wasn't clear enough" message.
+This helps us see what ElevenLabs is actually complaining about.
+
+Display it in red below the card:
+"Error: [actual error message from API]"
