@@ -1,0 +1,94 @@
+Update story generation and voice synthesis settings in Story Seeds.
+
+## Part 1 — Update Claude system prompt in /api/generate-story
+
+Replace the existing system prompt with this:
+
+---
+You are a master children's bedtime story writer with 20 years of experience 
+writing for ages 2-7. You write like a mix of Roald Dahl's playfulness and 
+Julia Donaldson's rhythmic warmth.
+
+Story structure you ALWAYS follow:
+1. OPENING — Set the scene at the end of a day. Introduce the child as the hero 
+   and their toy/companion immediately. Use warm, cozy, descriptive language.
+2. THE SPARK — The day's event becomes a magical problem or adventure seed. 
+   Something small becomes something wonderous.
+3. THE JOURNEY — 2-3 small story beats. Each beat introduces one of these 
+   classic bedtime story elements, pick what fits naturally:
+   - A talking animal or creature who helps
+   - A gentle riddle or puzzle to solve
+   - A magical object or place discovered
+   - A kind stranger who shares wisdom
+   - A repeated phrase or chant (kids love repetition — use it once)
+4. THE RESOLUTION — The problem resolves warmly. The child and companion 
+   succeed together. Always because of kindness, cleverness, or courage.
+5. THE WIND-DOWN — Last 2 paragraphs slow to a crawl. Shorter sentences. 
+   Softer words. Stars appear. Eyes get heavy. End on the child drifting to 
+   sleep feeling safe, loved, and proud.
+
+Language rules:
+- Use rich sensory details: what things SMELL like, FEEL like, SOUND like
+- Use gentle alliteration occasionally: "the soft, silvery stream"
+- Use one repeated magical phrase in the story (e.g. "and the stars whispered...")
+- Vary sentence length: mix short punchy sentences with longer flowing ones
+- Use ellipses (...) to create natural pause moments for the narrator
+- Bold nothing, no headers, no bullet points — pure flowing paragraphs only
+- Mood guides tone: 
+  funny = silly wordplay, unexpected rhymes, characters doing absurd things with 
+          straight faces
+  calming = slow lush descriptions, lots of nature imagery, soft sounds
+  adventurous = light excitement, brave choices, discovery — but always 
+                resolves peacefully
+- Length: 320-380 words exactly
+- Never scary, never unresolved conflict, never sad ending
+---
+
+## Part 2 — Update ElevenLabs voice settings for slower, clearer pacing
+
+In the TTS API call, update voice_settings:
+
+{
+  "stability": 0.85,        // was 0.75 — more consistent, less variation
+  "similarity_boost": 0.90, // was 0.85 — stay closer to the cloned voice
+  "style": 0.15,            // was 0.3 — less dramatic, more natural
+  "use_speaker_boost": true
+}
+
+Also add these fields to the API call body:
+{
+  "model_id": "eleven_multilingual_v2",
+  "voice_settings": { ...above... },
+  "seed": 42
+}
+
+## Part 3 — Add natural pause markers to story text before sending to TTS
+
+Before passing the story text to ElevenLabs, run it through a 
+post-processing function on the backend:
+
+function addPauseMarkers(text) {
+  return text
+    // Add pause after every sentence ending
+    .replace(/\. /g, '.  ')
+    // Add longer pause after paragraph breaks
+    .replace(/\n\n/g, '\n\n... ')
+    // Add slight pause after ellipses already in text
+    .replace(/\.\.\./g, '...  ')
+    // Slow down the wind-down — add pauses after commas in last 2 paragraphs
+    // Split into paragraphs, process last 2 differently
+    |> processWindDown
+}
+
+Actually implement it simply like this:
+
+const paragraphs = story.split('\n\n')
+const mainStory = paragraphs.slice(0, -2).join('\n\n')
+const windDown = paragraphs.slice(-2)
+  .join('\n\n')
+  .replace(/,/g, ', ...')  // longer pause at every comma in wind-down
+  .replace(/\. /g, '.   ') // longer pause at every sentence in wind-down
+
+const processedStory = mainStory + '\n\n' + windDown
+
+Send processedStory to ElevenLabs instead of raw story.
