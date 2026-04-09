@@ -4,6 +4,7 @@ import { StoryScreen } from "./StoryScreen";
 
 interface Props {
   voices: VoiceCardData[];
+  voiceIds: (string | null)[];
   onEditVoices: () => void;
 }
 
@@ -17,13 +18,19 @@ const LOADING_MESSAGES = [
   "Planting your story seed... 🌱",
   "Watering it with magic... 💧",
   "Your story is blooming... 🌸",
+  "Waking up your storyteller... 🎙️",
 ];
 
 const MAX_DIR = 150;
-
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
-export function GeneratorScreen({ voices, onEditVoices }: Props) {
+interface StoryResult {
+  text: string;
+  audioUrl: string | null;
+  narratorLabel: string;
+}
+
+export function GeneratorScreen({ voices, voiceIds, onEditVoices }: Props) {
   const [childName, setChildName] = useState("");
   const [favToy, setFavToy] = useState("");
   const [todayEvent, setTodayEvent] = useState("");
@@ -34,9 +41,10 @@ export function GeneratorScreen({ voices, onEditVoices }: Props) {
   const [loading, setLoading] = useState(false);
   const [loadingMsgIdx, setLoadingMsgIdx] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [story, setStory] = useState<string | null>(null);
+  const [result, setResult] = useState<StoryResult | null>(null);
 
   const loadingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const audioBlobUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (loading) {
@@ -55,6 +63,16 @@ export function GeneratorScreen({ voices, onEditVoices }: Props) {
     };
   }, [loading]);
 
+  // Revoke old blob URL when result changes
+  useEffect(() => {
+    return () => {
+      if (audioBlobUrlRef.current) {
+        URL.revokeObjectURL(audioBlobUrlRef.current);
+        audioBlobUrlRef.current = null;
+      }
+    };
+  }, [result]);
+
   const canGenerate =
     childName.trim() !== "" && favToy.trim() !== "" && selectedVoice !== null;
 
@@ -63,7 +81,9 @@ export function GeneratorScreen({ voices, onEditVoices }: Props) {
     setError(null);
     setLoading(true);
 
-    const narrator = voices[selectedVoice!];
+    const narratorLabel =
+      voices[selectedVoice!].label || ["Mom", "Dad", "Custom"][selectedVoice!];
+    const voiceId = voiceIds[selectedVoice!] ?? undefined;
 
     try {
       const res = await fetch(`${BASE}/api/generate-story`, {
@@ -75,16 +95,35 @@ export function GeneratorScreen({ voices, onEditVoices }: Props) {
           todayEvent,
           mood: mood.toLowerCase(),
           storyDirection: direction || undefined,
-          narrator: narrator.label || ["Mom", "Dad", "Custom"][selectedVoice!],
+          narrator: narratorLabel,
+          voiceId,
         }),
       });
 
-      const data = (await res.json()) as { story?: string; error?: string };
+      const data = (await res.json()) as {
+        story?: string;
+        audio?: string | null;
+        audioFormat?: string | null;
+        error?: string;
+      };
 
       if (!res.ok || data.error) {
         setError(data.error ?? "Something went wrong — try again?");
       } else if (data.story) {
-        setStory(data.story);
+        let audioUrl: string | null = null;
+
+        if (data.audio) {
+          try {
+            const bytes = Uint8Array.from(atob(data.audio), (c) => c.charCodeAt(0));
+            const blob = new Blob([bytes], { type: "audio/mpeg" });
+            audioUrl = URL.createObjectURL(blob);
+            audioBlobUrlRef.current = audioUrl;
+          } catch {
+            audioUrl = null;
+          }
+        }
+
+        setResult({ text: data.story, audioUrl, narratorLabel });
       }
     } catch {
       setError("Something went wrong — try again?");
@@ -94,7 +133,11 @@ export function GeneratorScreen({ voices, onEditVoices }: Props) {
   };
 
   const handleNewStory = () => {
-    setStory(null);
+    if (audioBlobUrlRef.current) {
+      URL.revokeObjectURL(audioBlobUrlRef.current);
+      audioBlobUrlRef.current = null;
+    }
+    setResult(null);
     setChildName("");
     setFavToy("");
     setTodayEvent("");
@@ -104,16 +147,13 @@ export function GeneratorScreen({ voices, onEditVoices }: Props) {
     setError(null);
   };
 
-  if (story !== null) {
-    const narratorLabel =
-      selectedVoice !== null
-        ? voices[selectedVoice].label || ["Mom", "Dad", "Custom"][selectedVoice]
-        : "Narrator";
+  if (result !== null) {
     return (
       <StoryScreen
-        story={story}
+        story={result.text}
         childName={childName}
-        narrator={narratorLabel}
+        narrator={result.narratorLabel}
+        audioUrl={result.audioUrl}
         onNewStory={handleNewStory}
       />
     );
@@ -204,9 +244,7 @@ export function GeneratorScreen({ voices, onEditVoices }: Props) {
           placeholder="Make the elephant fly… end with a rainbow…"
           rows={3}
         />
-        <div
-          className={`char-counter${direction.length >= MAX_DIR ? " limit" : ""}`}
-        >
+        <div className={`char-counter${direction.length >= MAX_DIR ? " limit" : ""}`}>
           {direction.length}/{MAX_DIR}
         </div>
       </div>
@@ -220,9 +258,7 @@ export function GeneratorScreen({ voices, onEditVoices }: Props) {
         {loading ? LOADING_MESSAGES[loadingMsgIdx] : "✨ Generate My Story"}
       </button>
 
-      {error && (
-        <p className="generate-error">{error}</p>
-      )}
+      {error && <p className="generate-error">{error}</p>}
     </div>
   );
 }

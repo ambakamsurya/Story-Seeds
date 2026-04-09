@@ -547,15 +547,6 @@ body {
   margin-bottom: 36px;
 }
 
-.story-paragraph {
-  font-family: var(--font-heading);
-  font-size: 17px;
-  line-height: 1.75;
-  color: var(--text);
-  opacity: 0;
-  animation: fade-in-up 0.6s ease forwards;
-}
-
 @keyframes fade-in-up {
   from {
     opacity: 0;
@@ -574,6 +565,147 @@ body {
   bottom: 0;
   padding: 16px 0 20px;
   background: linear-gradient(to top, var(--bg) 80%, transparent);
+}
+
+/* ── Upload status ── */
+.upload-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  margin-top: 6px;
+  margin-left: 4px;
+  font-weight: 500;
+  transition: all var(--transition);
+}
+
+.upload-status.uploading {
+  color: var(--purple-light);
+}
+
+.upload-status.done {
+  color: var(--green);
+}
+
+.upload-status.error {
+  color: var(--red);
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ── Audio player ── */
+.audio-player {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: rgba(124, 111, 247, 0.08);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 20px;
+  margin-bottom: 24px;
+}
+
+.play-btn {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--gold);
+  color: #1a1000;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: all var(--transition);
+  padding-left: 3px;
+}
+
+.play-btn:hover {
+  background: var(--gold-light);
+  transform: scale(1.05);
+}
+
+.play-btn:active {
+  transform: scale(0.97);
+}
+
+.player-right {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.progress-track {
+  position: relative;
+  height: 6px;
+  background: rgba(124, 111, 247, 0.2);
+  border-radius: 99px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.progress-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  background: var(--gold);
+  border-radius: 99px;
+  transition: width 0.1s linear;
+}
+
+.progress-thumb {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  background: var(--gold);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 6px rgba(240, 192, 64, 0.5);
+  transition: left 0.1s linear;
+}
+
+.time-display {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.audio-fallback {
+  font-size: 13px;
+  color: var(--text-muted);
+  font-style: italic;
+  text-align: center;
+  padding: 12px;
+  margin-bottom: 16px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+}
+
+/* ── Story paragraph active (karaoke) ── */
+.story-paragraph {
+  font-family: var(--font-heading);
+  font-size: 17px;
+  line-height: 1.75;
+  color: var(--text);
+  opacity: 0;
+  animation: fade-in-up 0.6s ease forwards;
+  transition: opacity 0.4s ease, border-color 0.4s ease;
+}
+
+.story-paragraph.active-para {
+  opacity: 1 !important;
+  border-left: 3px solid rgba(240, 192, 64, 0.5);
+  padding-left: 12px;
 }
 
 /* ── Error message ── */

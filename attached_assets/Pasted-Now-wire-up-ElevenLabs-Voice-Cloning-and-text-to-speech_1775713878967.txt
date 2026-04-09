@@ -1,0 +1,115 @@
+Now wire up ElevenLabs Voice Cloning and text-to-speech in Story Seeds.
+
+## Setup
+Add to Replit Secrets:
+- ELEVENLABS_API_KEY (user will add the value manually)
+
+## Part 1 — Upload voice recordings to ElevenLabs on Setup completion
+
+When user clicks "Save & Continue" on Screen 1 (after recording all 3 voices):
+
+For each of the 3 recorded audio blobs, call a new backend endpoint:
+
+POST /api/clone-voice
+Body: FormData with:
+  - audio: the recorded audio blob (webm format from MediaRecorder)
+  - name: "StorySeed_Mom" / "StorySeed_Dad" / "StorySeed_[custom label]"
+
+Backend calls ElevenLabs Voice Cloning API:
+POST https://api.elevenlabs.io/v1/voices/add
+Headers: xi-api-key: ELEVENLABS_API_KEY
+FormData:
+  - name: the voice name
+  - files: the audio blob
+  - description: "Family voice for Story Seeds app"
+
+Save the returned voice_id in the response.
+
+Return { "voiceId": "xxx" } to frontend.
+
+Frontend: store all 3 voice IDs in localStorage:
+{
+  "momVoiceId": "xxx",
+  "dadVoiceId": "xxx", 
+  "customVoiceId": "xxx"
+}
+
+Show a progress state on each card during upload:
+- Uploading: "Creating your voice... ✨" with a spinner
+- Done: "Voice ready! 🎙️" in green
+- Error: "Try re-recording — needs to be clearer" in red
+
+Only enable "Save & Continue" after all 3 voice IDs are successfully stored.
+
+---
+
+## Part 2 — Synthesize story audio after generation
+
+Update POST /api/generate-story backend:
+
+After Claude returns the story text, make a second call:
+
+POST https://api.elevenlabs.io/v1/text-to-speech/{voiceId}
+Headers: 
+  - xi-api-key: ELEVENLABS_API_KEY
+  - Content-Type: application/json
+Body:
+{
+  "text": "the full story text from Claude",
+  "model_id": "eleven_multilingual_v2",
+  "voice_settings": {
+    "stability": 0.75,
+    "similarity_boost": 0.85,
+    "style": 0.3,
+    "use_speaker_boost": true
+  }
+}
+
+The voiceId to use: whichever narrator was selected (mom/dad/custom).
+Accept voiceId as part of the /api/generate-story request body.
+
+ElevenLabs returns audio as binary. Convert to base64 and return:
+{
+  "story": "full story text",
+  "audio": "base64 encoded mp3 string",
+  "audioFormat": "mp3"
+}
+
+---
+
+## Part 3 — Playback UI on Screen 3
+
+Convert base64 audio to a Blob URL on the frontend:
+const audioBlob = new Blob(
+  [Uint8Array.from(atob(audio), c => c.charCodeAt(0))], 
+  { type: 'audio/mp3' }
+)
+const audioUrl = URL.createObjectURL(audioBlob)
+
+Replace the disabled "🔊 Play Story" button with a full playback experience:
+
+Player UI (centered, above the story text):
+- Large play/pause button (▶️ / ⏸️) — golden, 64px circle
+- Progress bar showing story playback position
+- Time display: "1:23 / 3:45"
+- Auto-play as soon as audio is ready
+
+Story text behaviour during playback:
+- All text starts at 40% opacity
+- Every 15 seconds of playback, highlight the next paragraph 
+  (full opacity + soft golden left border)
+- This creates the karaoke feel without needing word-level timestamps
+
+Loading state update:
+- After "Your story is blooming 🌸" add a 4th message:
+  "Waking up your storyteller... 🎙️"
+- Total wait is now 15-25 seconds — keep the animation looping
+
+---
+
+## Error handling
+- If voice clone upload fails: "Recording wasn't clear enough — 
+  please re-record in a quiet room"
+- If TTS synthesis fails: fall back to showing story text only with message 
+  "Audio unavailable — here's your story to read aloud"
+- Never show a broken state — always give the parent something useful

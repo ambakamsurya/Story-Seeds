@@ -16,6 +16,25 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **API codegen**: Orval (from OpenAPI spec)
 - **Build**: esbuild (CJS bundle)
 
+## Artifacts
+
+### Story Seeds (`artifacts/story-seeds`)
+- React + Vite frontend at `/`
+- Dark night-sky theme, mobile-first (max 480px), Lora/Inter fonts
+- **Screen 1** — Family Setup: voice recording with MediaRecorder API, uploads to ElevenLabs voice cloning
+- **Screen 2** — Story Generator: form inputs, narrator/mood selection, calls `/api/generate-story`
+- **Screen 3** — Story Display: audio player with play/pause/progress/time, karaoke paragraph highlighting (every 15s), child name highlighted in gold
+
+### API Server (`artifacts/api-server`)
+- Express 5 at `/api`
+- `POST /api/generate-story` — calls Claude Sonnet (Anthropic) then ElevenLabs TTS, returns story text + base64 audio
+- `POST /api/clone-voice` — receives audio FormData, uploads to ElevenLabs voice cloning API, returns voiceId
+- `GET /api/healthz` — health check
+
+## Required Secrets
+- `ANTHROPIC_API_KEY` — for story generation via Claude Sonnet
+- `ELEVENLABS_API_KEY` — for voice cloning and TTS synthesis
+
 ## Key Commands
 
 - `pnpm run typecheck` — full typecheck across all packages
