@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { VoiceCardData } from "../components/VoiceCard";
+import { StoryScreen } from "./StoryScreen";
 
 interface Props {
   voices: VoiceCardData[];
@@ -12,6 +13,16 @@ const MOODS = [
   { emoji: "🗺️", label: "Adventurous" },
 ];
 
+const LOADING_MESSAGES = [
+  "Planting your story seed... 🌱",
+  "Watering it with magic... 💧",
+  "Your story is blooming... 🌸",
+];
+
+const MAX_DIR = 150;
+
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+
 export function GeneratorScreen({ voices, onEditVoices }: Props) {
   const [childName, setChildName] = useState("");
   const [favToy, setFavToy] = useState("");
@@ -20,21 +31,93 @@ export function GeneratorScreen({ voices, onEditVoices }: Props) {
   const [mood, setMood] = useState("Calming");
   const [direction, setDirection] = useState("");
 
-  const MAX_DIR = 150;
+  const [loading, setLoading] = useState(false);
+  const [loadingMsgIdx, setLoadingMsgIdx] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [story, setStory] = useState<string | null>(null);
 
-  const canGenerate = childName.trim() !== "" && favToy.trim() !== "" && selectedVoice !== null;
+  const loadingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const handleGenerate = () => {
+  useEffect(() => {
+    if (loading) {
+      setLoadingMsgIdx(0);
+      loadingIntervalRef.current = setInterval(() => {
+        setLoadingMsgIdx((prev) => (prev + 1) % LOADING_MESSAGES.length);
+      }, 2000);
+    } else {
+      if (loadingIntervalRef.current) {
+        clearInterval(loadingIntervalRef.current);
+        loadingIntervalRef.current = null;
+      }
+    }
+    return () => {
+      if (loadingIntervalRef.current) clearInterval(loadingIntervalRef.current);
+    };
+  }, [loading]);
+
+  const canGenerate =
+    childName.trim() !== "" && favToy.trim() !== "" && selectedVoice !== null;
+
+  const handleGenerate = async () => {
+    if (!canGenerate) return;
+    setError(null);
+    setLoading(true);
+
     const narrator = voices[selectedVoice!];
-    console.log({
-      childName,
-      favToy,
-      todayEvent,
-      narrator: narrator.label,
-      mood,
-      direction,
-    });
+
+    try {
+      const res = await fetch(`${BASE}/api/generate-story`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          childName,
+          toy: favToy,
+          todayEvent,
+          mood: mood.toLowerCase(),
+          storyDirection: direction || undefined,
+          narrator: narrator.label || ["Mom", "Dad", "Custom"][selectedVoice!],
+        }),
+      });
+
+      const data = (await res.json()) as { story?: string; error?: string };
+
+      if (!res.ok || data.error) {
+        setError(data.error ?? "Something went wrong — try again?");
+      } else if (data.story) {
+        setStory(data.story);
+      }
+    } catch {
+      setError("Something went wrong — try again?");
+    } finally {
+      setLoading(false);
+    }
   };
+
+  const handleNewStory = () => {
+    setStory(null);
+    setChildName("");
+    setFavToy("");
+    setTodayEvent("");
+    setSelectedVoice(null);
+    setMood("Calming");
+    setDirection("");
+    setError(null);
+  };
+
+  if (story !== null) {
+    const narratorLabel =
+      selectedVoice !== null
+        ? voices[selectedVoice].label || ["Mom", "Dad", "Custom"][selectedVoice]
+        : "Narrator";
+    return (
+      <StoryScreen
+        story={story}
+        childName={childName}
+        narrator={narratorLabel}
+        onNewStory={handleNewStory}
+      />
+    );
+  }
 
   return (
     <div className="screen">
@@ -88,9 +171,7 @@ export function GeneratorScreen({ voices, onEditVoices }: Props) {
             className={`storyteller-card${selectedVoice === i ? " active" : ""}`}
             onClick={() => setSelectedVoice(i)}
           >
-            <span className="storyteller-emoji">
-              {["🤱", "👨", "👴"][i]}
-            </span>
+            <span className="storyteller-emoji">{["🤱", "👨", "👴"][i]}</span>
             <span className="storyteller-name">
               {v.label || ["Mom", "Dad", "Custom"][i]}
             </span>
@@ -123,7 +204,9 @@ export function GeneratorScreen({ voices, onEditVoices }: Props) {
           placeholder="Make the elephant fly… end with a rainbow…"
           rows={3}
         />
-        <div className={`char-counter${direction.length >= MAX_DIR ? " limit" : ""}`}>
+        <div
+          className={`char-counter${direction.length >= MAX_DIR ? " limit" : ""}`}
+        >
           {direction.length}/{MAX_DIR}
         </div>
       </div>
@@ -131,11 +214,15 @@ export function GeneratorScreen({ voices, onEditVoices }: Props) {
       <button
         className="btn btn-gold"
         onClick={handleGenerate}
-        disabled={!canGenerate}
+        disabled={!canGenerate || loading}
         style={{ marginTop: 4 }}
       >
-        ✨ Generate My Story
+        {loading ? LOADING_MESSAGES[loadingMsgIdx] : "✨ Generate My Story"}
       </button>
+
+      {error && (
+        <p className="generate-error">{error}</p>
+      )}
     </div>
   );
 }

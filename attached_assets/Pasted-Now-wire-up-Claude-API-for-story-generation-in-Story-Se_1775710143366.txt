@@ -1,0 +1,80 @@
+Now wire up Claude API for story generation in Story Seeds.
+
+## Setup
+Add this to Replit Secrets:
+- ANTHROPIC_API_KEY (user will add the value manually)
+
+Create a simple Express backend (server.js) running on port 3001 alongside the 
+Vite frontend.
+
+## Backend — POST /api/generate-story
+
+Accept this JSON body:
+{
+  "childName": "Emma",
+  "toy": "Gerald the elephant", 
+  "todayEvent": "She lost her shoe in the garden",
+  "mood": "calming",
+  "storyDirection": "Make the elephant fly",
+  "narrator": "Mom"
+}
+
+Call Claude Sonnet (claude-sonnet-4-20250514) with this EXACT system prompt:
+---
+You are a master bedtime story writer for young children aged 2-7.
+
+Rules you never break:
+- Always use the child's name as the hero
+- Their toy/character must appear in the first 2 sentences
+- Weave in the day's event naturally — it becomes the story's spark
+- Story mood guides the tone: funny = playful wordplay and silly moments, 
+  calming = soft slow pacing and gentle imagery, adventurous = light excitement 
+  that still ends peacefully
+- If a story direction is given, honour it but keep it child-safe
+- End EVERY story with the child feeling sleepy, safe, and loved
+- Length: exactly 280-320 words
+- No chapter titles, no headers — pure flowing story paragraphs
+- Never mention scary things, villains, or conflict that doesn't resolve warmly
+- The narrator name is just context — do not mention them in the story
+---
+
+User message to Claude:
+"Write a bedtime story for [childName]. Their favourite companion is [toy]. 
+Today, [todayEvent]. Mood: [mood]. [storyDirection if provided]"
+
+Return response:
+{
+  "story": "full story text here"
+}
+
+Handle errors — return { "error": "message" } with appropriate status codes.
+
+## Frontend changes
+
+In Screen 2, update the "Generate My Story" button onClick:
+
+1. Set a loading state — show animated text cycling through:
+   - "Planting your story seed... 🌱"
+   - "Watering it with magic... 💧"  
+   - "Your story is blooming... 🌸"
+   (cycle every 2 seconds while waiting)
+
+2. POST to /api/generate-story with all form values
+
+3. On success — show Screen 3 (story display):
+   - Large serif text (Lora font) displaying the full story
+   - Child's name highlighted in golden color every time it appears
+   - A "🔊 Play Story" button (disabled for now — voice comes next step)
+   - A "✨ New Story" button that goes back to Screen 2 with fields cleared
+   - Story text should fade in paragraph by paragraph (CSS animation, 
+     0.5s delay between paragraphs)
+
+4. On error — show a gentle error message below the button:
+   "Something went wrong — try again?"
+
+## Proxy setup
+Configure Vite proxy in vite.config.js so /api/* calls route to 
+localhost:3001 in development.
+
+Make sure both Express and Vite run together with a single "npm run dev" 
+command using concurrently.

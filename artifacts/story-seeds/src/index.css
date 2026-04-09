@@ -538,3 +538,52 @@ body {
   width: 16px;
   height: 16px;
 }
+
+/* ── Story display (Screen 3) ── */
+.story-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-bottom: 36px;
+}
+
+.story-paragraph {
+  font-family: var(--font-heading);
+  font-size: 17px;
+  line-height: 1.75;
+  color: var(--text);
+  opacity: 0;
+  animation: fade-in-up 0.6s ease forwards;
+}
+
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.story-actions {
+  display: flex;
+  gap: 12px;
+  position: sticky;
+  bottom: 0;
+  padding: 16px 0 20px;
+  background: linear-gradient(to top, var(--bg) 80%, transparent);
+}
+
+/* ── Error message ── */
+.generate-error {
+  text-align: center;
+  font-size: 13px;
+  color: var(--red);
+  margin-top: 12px;
+  padding: 10px 16px;
+  background: rgba(248, 113, 113, 0.08);
+  border: 1px solid rgba(248, 113, 113, 0.2);
+  border-radius: var(--radius-sm);
+}
