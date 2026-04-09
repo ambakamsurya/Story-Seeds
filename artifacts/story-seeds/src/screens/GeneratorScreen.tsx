@@ -1,11 +1,14 @@
 import { useState, useEffect, useRef } from "react";
 import { VoiceCardData } from "../components/VoiceCard";
-import { StoryScreen } from "./StoryScreen";
+import { saveToLibrary } from "../lib/library";
+import type { ActiveStory } from "../lib/types";
 
 interface Props {
   voices: VoiceCardData[];
   voiceIds: (string | null)[];
   onEditVoices: () => void;
+  onStoryReady: (story: ActiveStory) => void;
+  onOpenLibrary: () => void;
 }
 
 const MOODS = [
@@ -27,13 +30,7 @@ const VOICE_FALLBACK_LABELS = ["Mom", "Dad", "Custom"];
 const MAX_DIR = 150;
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
-interface StoryResult {
-  text: string;
-  audioUrl: string | null;
-  narratorLabel: string;
-}
-
-export function GeneratorScreen({ voices, voiceIds, onEditVoices }: Props) {
+export function GeneratorScreen({ voices, voiceIds, onEditVoices, onStoryReady, onOpenLibrary }: Props) {
   const [childName, setChildName] = useState("");
   const [favToy, setFavToy] = useState("");
   const [todayEvent, setTodayEvent] = useState("");
@@ -44,17 +41,13 @@ export function GeneratorScreen({ voices, voiceIds, onEditVoices }: Props) {
   const [loading, setLoading] = useState(false);
   const [loadingMsgIdx, setLoadingMsgIdx] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<StoryResult | null>(null);
 
   const loadingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const audioBlobUrlRef = useRef<string | null>(null);
 
-  // Only show narrator cards for voices that have a voiceId
   const availableNarrators = voices
     .map((v, i) => ({ v, i, voiceId: voiceIds[i] }))
     .filter((n) => n.voiceId !== null);
 
-  // Auto-select the only narrator if exactly one is available
   useEffect(() => {
     if (availableNarrators.length === 1 && selectedVoice === null) {
       setSelectedVoice(availableNarrators[0].i);
@@ -78,25 +71,14 @@ export function GeneratorScreen({ voices, voiceIds, onEditVoices }: Props) {
     };
   }, [loading]);
 
-  useEffect(() => {
-    return () => {
-      if (audioBlobUrlRef.current) {
-        URL.revokeObjectURL(audioBlobUrlRef.current);
-        audioBlobUrlRef.current = null;
-      }
-    };
-  }, [result]);
-
-  const canGenerate =
-    childName.trim() !== "" && favToy.trim() !== "" && selectedVoice !== null;
+  const canGenerate = childName.trim() !== "" && favToy.trim() !== "" && selectedVoice !== null;
 
   const handleGenerate = async () => {
     if (!canGenerate) return;
     setError(null);
     setLoading(true);
 
-    const narratorLabel =
-      voices[selectedVoice!].label || VOICE_FALLBACK_LABELS[selectedVoice!];
+    const narratorLabel = voices[selectedVoice!].label || VOICE_FALLBACK_LABELS[selectedVoice!];
     const voiceId = voiceIds[selectedVoice!] ?? undefined;
 
     try {
@@ -123,22 +105,64 @@ export function GeneratorScreen({ voices, voiceIds, onEditVoices }: Props) {
 
       if (!res.ok || data.error) {
         setError(data.error ?? "Something went wrong — try again?");
-      } else if (data.story) {
-        let audioUrl: string | null = null;
-
-        if (data.audio) {
-          try {
-            const bytes = Uint8Array.from(atob(data.audio), (c) => c.charCodeAt(0));
-            const blob = new Blob([bytes], { type: "audio/mpeg" });
-            audioUrl = URL.createObjectURL(blob);
-            audioBlobUrlRef.current = audioUrl;
-          } catch {
-            audioUrl = null;
-          }
-        }
-
-        setResult({ text: data.story, audioUrl, narratorLabel });
+        return;
       }
+
+      if (!data.story) {
+        setError("Something went wrong — try again?");
+        return;
+      }
+
+      const id = crypto.randomUUID();
+      const audioBase64 = data.audio ?? null;
+
+      let audioUrl: string | null = null;
+      if (audioBase64) {
+        try {
+          const bytes = Uint8Array.from(atob(audioBase64), (c) => c.charCodeAt(0));
+          const blob = new Blob([bytes], { type: "audio/mpeg" });
+          audioUrl = URL.createObjectURL(blob);
+        } catch {
+          audioUrl = null;
+        }
+      }
+
+      // Save to localStorage library
+      saveToLibrary({
+        id,
+        childName,
+        toy: favToy,
+        narrator: narratorLabel,
+        mood: mood.toLowerCase(),
+        text: data.story,
+        audio: audioBase64,
+        createdAt: Date.now(),
+      });
+
+      // Save to server for share links (fire and capture shareUrl)
+      let shareUrl: string | null = null;
+      try {
+        const saveRes = await fetch(`${BASE}/api/save-story`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id,
+            childName,
+            toy: favToy,
+            narrator: narratorLabel,
+            mood: mood.toLowerCase(),
+            text: data.story,
+            audio: audioBase64,
+            createdAt: Date.now(),
+          }),
+        });
+        if (saveRes.ok) {
+          const saveData = (await saveRes.json()) as { shareUrl?: string };
+          shareUrl = saveData.shareUrl ?? null;
+        }
+      } catch {}
+
+      onStoryReady({ id, text: data.story, childName, narrator: narratorLabel, audioUrl, shareUrl });
     } catch {
       setError("Something went wrong — try again?");
     } finally {
@@ -146,40 +170,18 @@ export function GeneratorScreen({ voices, voiceIds, onEditVoices }: Props) {
     }
   };
 
-  const handleNewStory = () => {
-    if (audioBlobUrlRef.current) {
-      URL.revokeObjectURL(audioBlobUrlRef.current);
-      audioBlobUrlRef.current = null;
-    }
-    setResult(null);
-    setChildName("");
-    setFavToy("");
-    setTodayEvent("");
-    setSelectedVoice(availableNarrators.length === 1 ? availableNarrators[0].i : null);
-    setMood("Calming");
-    setDirection("");
-    setError(null);
-  };
-
-  if (result !== null) {
-    return (
-      <StoryScreen
-        story={result.text}
-        childName={childName}
-        narrator={result.narratorLabel}
-        audioUrl={result.audioUrl}
-        onNewStory={handleNewStory}
-      />
-    );
-  }
-
   return (
     <div className="screen">
       <div className="top-nav">
         <span className="top-nav-title">Story Seeds</span>
-        <button className="edit-voices-link" onClick={onEditVoices}>
-          Edit Voices
-        </button>
+        <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+          <button className="edit-voices-link" onClick={onOpenLibrary} title="Past Stories">
+            📚
+          </button>
+          <button className="edit-voices-link" onClick={onEditVoices}>
+            Edit Voices
+          </button>
+        </div>
       </div>
 
       <h1 className="screen-title">✨ Tonight's Story</h1>

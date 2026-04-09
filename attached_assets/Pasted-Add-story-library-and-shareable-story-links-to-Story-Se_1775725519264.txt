@@ -1,0 +1,90 @@
+Add story library and shareable story links to Story Seeds.
+
+## Part 1 — Story Library (localStorage)
+
+After every successful story generation, save the story to localStorage:
+
+const story = {
+  id: crypto.randomUUID(),
+  childName: "Emma",
+  toy: "Gerald the elephant",
+  narrator: "Mom",
+  mood: "calming",
+  text: "full story text...",
+  audio: "base64 audio string",
+  createdAt: Date.now()
+}
+
+// Save to localStorage
+const stories = JSON.parse(localStorage.getItem('storyLibrary') || '[]')
+stories.unshift(story) // newest first
+const trimmed = stories.slice(0, 10) // keep last 10 only
+localStorage.setItem('storyLibrary', JSON.stringify(trimmed))
+
+## Part 2 — Past Stories Screen
+
+Add a 4th screen: "Past Stories" accessible from a 
+small "📚 Past Stories" link in the top right of Screen 2.
+
+Layout:
+- Title: "🌙 Your Story Library"
+- List of story cards, each showing:
+  - Child name + toy: "Emma & Gerald"
+  - Narrator + mood pill: "Mom · Calming"
+  - Date: "Tonight" if today, "Yesterday", or "Apr 7"
+  - A ▶️ Play button that loads that story into Screen 3 and plays it
+- Empty state: "No stories yet... generate your first one ✨"
+- Back button to return to Screen 2
+
+## Part 3 — Shareable Story Links
+
+On the backend, add a simple story store using a JSON file 
+(no database needed):
+
+POST /api/save-story
+Body: { id, childName, toy, narrator, mood, text, audio }
+
+- Save to a stories.json file on the server
+- Keep max 100 stories (trim oldest if exceeded)
+- Return { shareUrl: "/story/[id]" }
+
+GET /api/story/:id
+- Read from stories.json
+- Return the story object
+
+On the frontend:
+
+1. After story generates successfully, auto-call POST /api/save-story
+   Store the returned shareUrl
+
+2. On Screen 3 (story playback), add a share button:
+   - "🔗 Share this story" button below the player
+   - Copies the full URL to clipboard: 
+     window.location.origin + "/story/" + storyId
+   - Button text changes to "✅ Link copied!" for 2 seconds
+
+3. Add a shareable story page at route /story/:id
+   - Fetches GET /api/story/:id on load
+   - Shows the full playback UI (same as Screen 3)
+   - Shows a banner at top: 
+     "🌙 [childName]'s bedtime story — made with Story Seeds"
+   - Has a CTA button: "✨ Make one for your child →" 
+     links back to home
+   - This page works for anyone — no setup needed to listen
+   - Auto-plays the audio on load
+
+## Part 4 — Small UI additions
+
+On Screen 3 after story plays:
+- "📚 Save to Library" label (auto-saved, just confirms it)
+- Show: "✅ Saved to your library"
+
+On Screen 2 generator:
+- Small "📚" icon top right linking to Past Stories screen
+- Small moon animation in header to make it feel alive
+
+## Error handling
+- If stories.json doesn't exist yet, create it with empty array []
+- If share link story not found: show "This story has wandered off... 
+  make a new one ✨" with a home button
+- If localStorage is full: silently drop the oldest story

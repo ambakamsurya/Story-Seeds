@@ -1,10 +1,16 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Stars } from "./components/Stars";
 import { SetupScreen } from "./screens/SetupScreen";
 import { GeneratorScreen } from "./screens/GeneratorScreen";
+import { LibraryScreen } from "./screens/LibraryScreen";
+import { StoryScreen } from "./screens/StoryScreen";
+import { SharedStoryPage } from "./screens/SharedStoryPage";
 import { VoiceCardData } from "./components/VoiceCard";
+import type { ActiveStory } from "./lib/types";
 
-type Screen = "setup" | "generator";
+export type { ActiveStory };
+
+type Screen = "setup" | "generator" | "library";
 
 const VOICE_LABELS_KEY = "storySeeds_voiceLabels";
 const VOICE_IDS_KEY = "storySeeds_voiceIds";
@@ -47,7 +53,17 @@ function makeDefaultVoices(labels: string[]): VoiceCardData[] {
   }));
 }
 
+// Detect if we're on a shared story URL: /story/:id
+function getSharedStoryId(): string | null {
+  const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+  const path = window.location.pathname.replace(base, "") || "/";
+  const match = path.match(/^\/story\/([^/]+)/);
+  return match?.[1] ?? null;
+}
+
 export default function App() {
+  const sharedStoryId = useRef(getSharedStoryId()).current;
+
   const [screen, setScreen] = useState<Screen>(() => {
     return localStorage.getItem(SETUP_DONE_KEY) === "complete" ? "generator" : "setup";
   });
@@ -57,10 +73,24 @@ export default function App() {
   );
 
   const [voiceIds, setVoiceIds] = useState<(string | null)[]>(() => loadVoiceIds());
+  const [activeStory, setActiveStory] = useState<ActiveStory | null>(null);
+  const activeBlobUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
     saveVoiceLabels(voices.map((v) => v.label));
   }, [voices]);
+
+  // Revoke old blob URL when activeStory changes
+  useEffect(() => {
+    if (activeStory?.audioUrl && activeStory.audioUrl !== activeBlobUrlRef.current) {
+      if (activeBlobUrlRef.current) URL.revokeObjectURL(activeBlobUrlRef.current);
+      activeBlobUrlRef.current = activeStory.audioUrl;
+    }
+    if (!activeStory && activeBlobUrlRef.current) {
+      URL.revokeObjectURL(activeBlobUrlRef.current);
+      activeBlobUrlRef.current = null;
+    }
+  }, [activeStory]);
 
   const handleVoiceChange = (index: number, partial: Partial<VoiceCardData>) => {
     setVoices((prev) => {
@@ -77,25 +107,60 @@ export default function App() {
     setScreen("generator");
   };
 
-  const handleEditVoices = () => {
-    setScreen("setup");
+  const handleNewStory = () => {
+    setActiveStory(null);
+    setScreen("generator");
   };
+
+  // Shared story page — bypass main app shell
+  if (sharedStoryId) {
+    return <SharedStoryPage storyId={sharedStoryId} />;
+  }
+
+  // Story playback view
+  if (activeStory) {
+    return (
+      <>
+        <Stars />
+        <div className="app-shell">
+          <StoryScreen
+            story={activeStory.text}
+            childName={activeStory.childName}
+            narrator={activeStory.narrator}
+            audioUrl={activeStory.audioUrl}
+            shareUrl={activeStory.shareUrl}
+            storyId={activeStory.id}
+            onNewStory={handleNewStory}
+          />
+        </div>
+      </>
+    );
+  }
 
   return (
     <>
       <Stars />
       <div className="app-shell">
-        {screen === "setup" ? (
+        {screen === "setup" && (
           <SetupScreen
             voices={voices}
             onVoiceChange={handleVoiceChange}
             onSave={handleSave}
           />
-        ) : (
+        )}
+        {screen === "generator" && (
           <GeneratorScreen
             voices={voices}
             voiceIds={voiceIds}
-            onEditVoices={handleEditVoices}
+            onEditVoices={() => setScreen("setup")}
+            onStoryReady={setActiveStory}
+            onOpenLibrary={() => setScreen("library")}
+          />
+        )}
+        {screen === "library" && (
+          <LibraryScreen
+            onPlay={setActiveStory}
+            onBack={() => setScreen("generator")}
           />
         )}
       </div>

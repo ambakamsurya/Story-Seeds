@@ -5,6 +5,8 @@ interface Props {
   childName: string;
   narrator: string;
   audioUrl: string | null;
+  shareUrl: string | null;
+  storyId: string;
   onNewStory: () => void;
 }
 
@@ -30,7 +32,7 @@ function formatTime(secs: number) {
   return `${m}:${rem.toString().padStart(2, "0")}`;
 }
 
-export function StoryScreen({ story, childName, narrator, audioUrl, onNewStory }: Props) {
+export function StoryScreen({ story, childName, narrator, audioUrl, shareUrl, onNewStory }: Props) {
   const paragraphs = story
     .split(/\n+/)
     .map((p) => p.trim())
@@ -42,37 +44,29 @@ export function StoryScreen({ story, childName, narrator, audioUrl, onNewStory }
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [activeParagraph, setActiveParagraph] = useState(-1);
+  const [copied, setCopied] = useState(false);
 
-  // Auto-play when audio is ready
   useEffect(() => {
     if (!audioUrl || !audioRef.current) return;
     const audio = audioRef.current;
-
-    const handleCanPlay = () => {
-      audio.play().catch(() => {});
-    };
-
+    const handleCanPlay = () => { audio.play().catch(() => {}); };
     audio.addEventListener("canplaythrough", handleCanPlay);
     return () => audio.removeEventListener("canplaythrough", handleCanPlay);
   }, [audioUrl]);
 
-  // Sync time state
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
-
     const onTimeUpdate = () => setCurrentTime(audio.currentTime);
     const onDurationChange = () => setDuration(audio.duration || 0);
     const onPlay = () => setIsPlaying(true);
     const onPause = () => setIsPlaying(false);
     const onEnded = () => { setIsPlaying(false); setCurrentTime(0); };
-
     audio.addEventListener("timeupdate", onTimeUpdate);
     audio.addEventListener("durationchange", onDurationChange);
     audio.addEventListener("play", onPlay);
     audio.addEventListener("pause", onPause);
     audio.addEventListener("ended", onEnded);
-
     return () => {
       audio.removeEventListener("timeupdate", onTimeUpdate);
       audio.removeEventListener("durationchange", onDurationChange);
@@ -82,7 +76,6 @@ export function StoryScreen({ story, childName, narrator, audioUrl, onNewStory }
     };
   }, []);
 
-  // Paragraph karaoke tracking: every 15 seconds advance one paragraph
   useEffect(() => {
     if (!isPlaying) return;
     const idx = Math.floor(currentTime / 15);
@@ -92,11 +85,7 @@ export function StoryScreen({ story, childName, narrator, audioUrl, onNewStory }
   const togglePlay = () => {
     const audio = audioRef.current;
     if (!audio) return;
-    if (isPlaying) {
-      audio.pause();
-    } else {
-      audio.play().catch(() => {});
-    }
+    if (isPlaying) { audio.pause(); } else { audio.play().catch(() => {}); }
   };
 
   const handleSeek = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -104,6 +93,18 @@ export function StoryScreen({ story, childName, narrator, audioUrl, onNewStory }
     const rect = e.currentTarget.getBoundingClientRect();
     const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
     audioRef.current.currentTime = pct * duration;
+  };
+
+  const handleShare = async () => {
+    if (!shareUrl) return;
+    const fullUrl = window.location.origin + shareUrl;
+    try {
+      await navigator.clipboard.writeText(fullUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      prompt("Copy this link to share:", fullUrl);
+    }
   };
 
   const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
@@ -115,10 +116,7 @@ export function StoryScreen({ story, childName, narrator, audioUrl, onNewStory }
       )}
 
       <div className="top-nav">
-        <span
-          className="top-nav-title"
-          style={{ fontStyle: "italic", color: "var(--gold)", opacity: 0.8 }}
-        >
+        <span className="top-nav-title" style={{ fontStyle: "italic", color: "var(--gold)", opacity: 0.8 }}>
           Narrated by {narrator}
         </span>
         <button className="edit-voices-link" onClick={onNewStory}>
@@ -132,14 +130,9 @@ export function StoryScreen({ story, childName, narrator, audioUrl, onNewStory }
 
       {audioUrl ? (
         <div className="audio-player">
-          <button
-            className="play-btn"
-            onClick={togglePlay}
-            aria-label={isPlaying ? "Pause" : "Play"}
-          >
+          <button className="play-btn" onClick={togglePlay} aria-label={isPlaying ? "Pause" : "Play"}>
             {isPlaying ? <PauseIcon /> : <PlayIcon />}
           </button>
-
           <div className="player-right">
             <div
               className="progress-track"
@@ -179,6 +172,15 @@ export function StoryScreen({ story, childName, narrator, audioUrl, onNewStory }
         <button className="btn btn-gold" onClick={onNewStory} style={{ flex: 1 }}>
           ✨ New Story
         </button>
+        {shareUrl && (
+          <button className="btn btn-share" onClick={handleShare}>
+            {copied ? "✅ Copied!" : "🔗 Share"}
+          </button>
+        )}
+      </div>
+
+      <div className="story-saved-badge">
+        ✅ Saved to your library
       </div>
     </div>
   );
